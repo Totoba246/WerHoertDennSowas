@@ -9,6 +9,10 @@ export const CONFIG = {
   SUPABASE_URL: "https://cpvavjpjcyrhgtswgfno.supabase.co",
   SUPABASE_KEY: "sb_publishable_heuR05KHJ-nu-frT8KyWpA_oriYyYKi",
 
+  // Name der Edge Function in der URL (…/functions/v1/<NAME>).
+  // Steht in Supabase → Edge Functions in der Spalte URL am Ende.
+  SEARCH_FUNCTION: "spotify-search",
+
   // Nur für die Spielen-Seite, Modus "Spotify-Player (Premium)".
   // Die Client ID aus dem Spotify-Dashboard (nicht das Secret!).
   // Leer lassen, wenn nur der einfache Embed-Player genutzt wird.

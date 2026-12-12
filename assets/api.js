@@ -72,7 +72,7 @@ export async function currentAccount() {
 
 // ---- Spotify-Suche über die Edge Function --------------------------
 export async function searchSpotify(q) {
-  const url = `${CONFIG.SUPABASE_URL}/functions/v1/spotify-search`;
+  const url = `${CONFIG.SUPABASE_URL}/functions/v1/${CONFIG.SEARCH_FUNCTION || "spotify-search"}`;
   let res;
   try {
     res = await fetch(url, {
@@ -84,7 +84,7 @@ export async function searchSpotify(q) {
     // „Failed to fetch“ heißt fast immer: Supabase hat schon die Vorab-Anfrage
     // des Browsers (CORS) abgelehnt, bevor unser Code lief.
     console.error("[spotify-search] keine Antwort", e);
-    throw new Error("Suchfunktion nicht erreichbar. Prüfen: Edge Function heißt genau „spotify-search“, " +
+    throw new Error("Suchfunktion nicht erreichbar. Prüfen: Der Name am Ende der Funktions-URL steht in assets/config.js (SEARCH_FUNCTION), die Funktion " +
       "ist deployt und „Verify JWT“ ist ausgeschaltet. Test: " + url + " im Browser öffnen, " +
       "dort sollte {\"error\":\"Nur POST.\"} stehen.");
   }
