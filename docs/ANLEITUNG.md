@@ -1,0 +1,151 @@
+# Anleitung: So startest du „Wer hört denn sowas?“
+
+Diese Anleitung bringt die Website einmalig zum Laufen. Danach brauchst du
+nur noch die Abschnitte „Spieler einladen“ und „Spieleabend“.
+
+Voraussetzung (schon erledigt): Spotify-App angelegt, Supabase-Projekt
+angelegt, `SPOTIFY_CLIENT_ID` und `SPOTIFY_CLIENT_SECRET` als Supabase-Secrets
+eingetragen.
+
+Dauer: etwa 15 Minuten.
+
+---
+
+## 1. Datenbank einrichten (einmalig)
+
+1. Öffne dein Supabase-Projekt → links **SQL Editor** → **New query**.
+2. Öffne im GitHub-Repo die Datei [`supabase/schema.sql`](../supabase/schema.sql),
+   klicke auf **Raw** und kopiere den kompletten Inhalt.
+3. In den SQL Editor einfügen und **Run** klicken.
+   Unten sollte „Success. No rows returned“ stehen.
+4. Jetzt den **Admin-Account** anlegen. Neue Query, diese Zeile einfügen und
+   Benutzername, Name und ein vorläufiges Passwort anpassen:
+
+   ```sql
+   select admin_bootstrap('admin', 'Spielleitung', 'vorlaeufiges-passwort');
+   ```
+
+   **Run** → Ergebnis: „Admin angelegt.“
+5. Lösch diese Query danach im SQL Editor wieder (das Passwort steht sonst
+   dort drin) und ändere das Passwort später auf der Website (Schritt 5).
+
+Das Skript darf man später erneut ausführen (z. B. nach einem Update).
+Vorhandene Konten und Listen bleiben dabei erhalten.
+
+## 2. Suchfunktion hochladen (Edge Function, einmalig)
+
+1. Supabase → links **Edge Functions** → **Deploy a new function** →
+   **Via Editor**.
+2. Als Namen genau `spotify-search` eintragen.
+3. Den Beispielcode im Editor komplett löschen und den Inhalt von
+   [`supabase/functions/spotify-search/index.ts`](../supabase/functions/spotify-search/index.ts)
+   (über **Raw** kopieren) einfügen.
+4. **Deploy function** klicken.
+5. **Wichtig:** In der Funktion auf **Details** (bzw. **Settings**) gehen und
+   **„Verify JWT“ / „Enforce JWT Verification“ ausschalten** und speichern.
+   Sonst lehnt Supabase jede Suche ab, weil wir ein eigenes Login benutzen.
+
+## 3. GitHub Pages einschalten (einmalig)
+
+1. GitHub-Repo → **Settings** → **Pages**.
+2. **Source:** „Deploy from a branch“, Branch `main`, Ordner `/ (root)`, **Save**.
+3. Nach 1 bis 2 Minuten ist die Seite da:
+   <https://totoba246.github.io/WerHoertDennSowas/>
+
+## 4. Alles allein testen
+
+1. Öffne <https://totoba246.github.io/WerHoertDennSowas/admin/> und logge dich
+   mit dem Admin-Account ein.
+2. Unten bei **Testkonten** auf **Testspieler erzeugen** klicken. Das legt 7
+   Testpersonen an und füllt ihre Listen mit bekannten Songs (dauert ca. eine
+   Minute, weil jeder Song bei Spotify gesucht wird). Klappt das, funktioniert
+   auch die Spotify-Suche.
+3. Leg dir zusätzlich ein **Testkonto** zum Ausprobieren der Anlegen-Seite an:
+   oben bei „Neues Konto“ einen Namen eingeben, **Testkonto** anhaken,
+   **Konto anlegen**. Rechts erscheint der Einladungstext mit Passwort.
+4. Öffne die Anlegen-Seite in einem **privaten Fenster** (damit du als Admin
+   eingeloggt bleibst) und logge dich mit dem Testkonto ein. Suchen,
+   reinhören, Songs hinzufügen, Joker und Bluff setzen.
+5. Öffne <https://totoba246.github.io/WerHoertDennSowas/spielen/>, wähle
+   **Testspiel**, verteile die Testpersonen auf zwei Teams (anklicken:
+   Team 1 → Team 2 → nicht dabei) und starte. Spiel ein paar Züge durch.
+   Tipp: Unter „Regeln für dieses Spiel“ die Ereigniskarte auf 100 % stellen,
+   um alle Karten schnell zu sehen.
+6. Danach auf der Admin-Seite **Gespielt bei allen Testkonten zurücksetzen**,
+   dann ist alles wieder wie neu. Laufende Testspiele kannst du auf der
+   Spielen-Seite löschen.
+
+## 5. Admin-Passwort ändern
+
+Auf <https://totoba246.github.io/WerHoertDennSowas/anlegen/> mit dem
+Admin-Account einloggen → ganz unten **Passwort ändern**.
+
+## 6. Spieler einladen
+
+1. Admin-Seite → **Neues Konto**: Name eingeben (der Benutzername wird
+   automatisch vorgeschlagen), Passwort ist schon gewürfelt.
+2. **Konto anlegen** → rechts steht ein fertiger Text mit Link,
+   Benutzername und Passwort → **Text kopieren** und per WhatsApp o. Ä.
+   verschicken.
+3. Leg auch für dich selbst ein normales Spielerkonto an (nicht den
+   Admin-Account nehmen – der Admin spielt nicht mit).
+4. In der Tabelle siehst du, wer schon wie viele Songs hat
+   (grün = mindestens 15 ungespielte) und ob Joker/Bluffs gesetzt sind.
+5. Passwort vergessen? **Passwort neu** → neuer Einladungstext.
+
+Die Spieler können sich jederzeit wieder einloggen und sehen immer ihre
+aktuelle Liste. Doppelte Songs in der eigenen Liste verhindert die Seite.
+
+## 7. Spieleabend
+
+1. Laptop an den Bluetooth-Lautsprecher, Spielen-Seite öffnen, als Admin
+   einloggen.
+2. **Ganze Songs statt 30 Sekunden:** Im selben Browser vorher
+   <https://open.spotify.com> öffnen und mit deinem Premium-Konto einloggen.
+   Der Spotify-Player in der Seite spielt dann ganze Songs.
+3. **Echtes Spiel** wählen, Teams einteilen, Regeln prüfen, **Spiel starten**.
+4. Ablauf pro Zug: **Song ziehen** → evtl. Ereigniskarte → ▶ abspielen →
+   Titel/Interpret abfragen → evtl. Person streichen oder wetten →
+   Personen antippen → **Tipp abgeben** → Auflösung → **Nächster Zug**.
+5. Falsch geklickt? Bei jedem Team gibt es **Korrigieren** (Karten/Chips ±1).
+6. Seite neu geladen oder Laptop zugeklappt? Auf der Spielen-Seite unter
+   **Laufende Spiele** → **Fortsetzen**. Der Stand wird nach jedem Schritt
+   gespeichert.
+
+Gespielte Songs werden dauerhaft gespeichert und kommen in späteren Spielen
+nicht wieder. Vor der nächsten Runde sollten alle in ihrer Liste nachsehen,
+ob sie noch genug ungespielte Songs haben.
+
+---
+
+## Optional: Spotify-Player (Premium)
+
+Falls der normale Player Probleme macht, gibt es einen zweiten Modus, der den
+Browser direkt zu einem Spotify-Gerät macht (ganz ohne sichtbaren Player).
+
+1. Spotify-Dashboard → deine App → **Settings** → **Edit**: bei den APIs
+   zusätzlich **Web Playback SDK** anhaken. Prüfen, dass die Redirect-URI
+   genau `https://totoba246.github.io/WerHoertDennSowas/spielen/` ist. Speichern.
+2. Unter **User Management** dein eigenes Spotify-Konto (Name + E-Mail)
+   eintragen.
+3. Im Repo die Datei `assets/config.js` öffnen (Stift-Symbol) und bei
+   `SPOTIFY_CLIENT_ID: ""` deine Client ID eintragen (nur die ID, nie das
+   Secret!). Commit.
+4. Spielen-Seite → **Wiedergabe** → **Spotify-Player (Premium)** →
+   **Mit Spotify verbinden**.
+
+---
+
+## Wenn etwas nicht geht
+
+| Problem | Ursache und Lösung |
+| --- | --- |
+| „Keine Verbindung zur Datenbank“ | URL oder Key in `assets/config.js` falsch, oder Schritt 1 fehlt. |
+| Login: „Could not find the function …“ | `schema.sql` wurde noch nicht (vollständig) ausgeführt. Nochmal Schritt 1. |
+| Suche: „Nicht angemeldet“ (401) | „Verify JWT“ bei der Edge Function ist noch an (Schritt 2.5). |
+| Suche: „Spotify-Login fehlgeschlagen“ | Secrets falsch geschrieben oder Client Secret falsch. Supabase → Edge Functions → Secrets prüfen. |
+| Suche: „Failed to fetch“ | Edge Function heißt nicht genau `spotify-search` oder ist nicht deployt. |
+| Player spielt nur 30 Sekunden | Im selben Browser bei open.spotify.com mit Premium einloggen. |
+| Player lädt gar nicht | Werbeblocker für die Seite ausschalten. |
+
+Mehr Details zur Fehlersuche: [TECHNIK.md](TECHNIK.md).

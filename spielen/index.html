@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spielen – Wer hört denn sowas?</title>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="spielen.css">
+</head>
+<body>
+<main class="wide">
+  <div id="userbar" class="userbar"></div>
+  <h1>🎧 <span class="logo">Wer hört denn sowas?</span></h1>
+  <div id="banner"></div>
+  <div id="score"></div>
+
+  <!-- Der Player bleibt immer im Dokument, damit der Spotify-Embed nicht
+       bei jedem Bildschirmwechsel neu lädt. -->
+  <div id="playerbox" class="card playerbox" hidden>
+    <div class="embedwrap">
+      <div id="embedhost"></div>
+      <div id="cover" class="cover-overlay">🎵 Song verdeckt</div>
+    </div>
+    <div class="controls">
+      <button id="btnPlay" class="secondary big">▶</button>
+      <button id="btnRestart" title="Von vorn">⏮</button>
+      <div class="grow">
+        <div class="progress"><div id="prog" style="width:0%"></div></div>
+        <div id="time" class="hint">–</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="app"></div>
+  <div id="history"></div>
+</main>
+<div id="titleOverlay" class="title-overlay" hidden></div>
+<script type="module" src="spielen.js"></script>
+</body>
+</html>

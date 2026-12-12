@@ -1,0 +1,51 @@
+/* Zusätzliches Aussehen nur für die Spielen-Seite (großer Laptop-Bildschirm) */
+.scoreboard { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.team { background: var(--card); border-radius: var(--radius); padding: 14px 16px; border: 3px solid transparent; }
+.team.active { border-color: var(--tc); box-shadow: 0 0 24px -6px var(--tc); }
+.team h2 { color: var(--tc); margin-bottom: 4px; }
+.team .members { color: var(--muted); font-size: .9rem; }
+.team .nums { display: flex; gap: 24px; margin-top: 8px; font-size: 1.1rem; }
+.team .nums b { font-size: 2rem; }
+.team details { margin-top: 6px; font-size: .85rem; }
+.team details .row { margin-top: 6px; }
+
+.playerbox .embedwrap { position: relative; border-radius: 12px; overflow: hidden; height: 80px; }
+.cover-overlay { position: absolute; inset: 0; background: var(--card2); display: grid; place-items: center;
+  color: var(--muted); font-size: 1.05rem; }
+.playerbox.revealed .cover-overlay { display: none; }
+.controls { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
+.controls .grow { flex: 1; }
+
+.phase { text-align: center; }
+.phase h2 { font-size: 1.6rem; }
+.eventcard { max-width: 640px; margin: 0 auto; padding: 24px; border-radius: 18px;
+  background: linear-gradient(135deg, #7c5cff33, #ff4f8b33); border: 2px solid var(--accent2); }
+.eventcard .icon-big { font-size: 4rem; }
+.timer { font-size: 5rem; font-weight: 800; font-variant-numeric: tabular-nums; margin: 8px 0; }
+.timer.low { color: var(--bad); }
+
+.people { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 12px 0; }
+.people button { font-size: 1.15rem; padding: 14px 20px; min-width: 120px; border: 2px solid transparent; }
+.people button.sel { border-color: var(--tc, var(--accent2)); background: #ffffff1a; }
+.people button.struck { text-decoration: line-through; opacity: .35; }
+.stepper { display: inline-flex; align-items: center; gap: 8px; }
+.stepper b { min-width: 2ch; font-size: 1.3rem; }
+.box { background: var(--card2); border-radius: 12px; padding: 12px 14px; margin: 12px auto; max-width: 720px; text-align: left; }
+
+.reveal { display: flex; gap: 18px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.reveal img { width: 160px; height: 160px; border-radius: 14px; object-fit: cover; }
+.verdict { font-size: 2.2rem; font-weight: 800; margin: 10px 0; }
+.verdict.ok { color: var(--ok); }
+.verdict.bad { color: var(--bad); }
+ul.lines { text-align: left; max-width: 520px; margin: 8px auto; }
+.winner { font-size: 2.6rem; font-weight: 800; margin: 16px 0; }
+
+.assign-team { display: inline-block; cursor: pointer; padding: 6px 12px; border-radius: 10px; margin: 4px;
+  background: var(--card2); border: 2px solid transparent; }
+.assign-team.t0 { border-color: var(--teamA); }
+.assign-team.t1 { border-color: var(--teamB); }
+
+.title-overlay { position: fixed; inset: 0; background: #000e; z-index: 100; display: grid; place-items: center;
+  text-align: center; padding: 24px; cursor: pointer; }
+.title-overlay .t { font-size: clamp(2rem, 7vw, 5rem); font-weight: 800; }
+.title-overlay .a { font-size: clamp(1.2rem, 3vw, 2rem); color: var(--muted); margin-top: 8px; }

@@ -1,0 +1,94 @@
+// Tests für die Spielregeln. Ausführen mit:  node tests/logic.test.mjs
+import assert from "node:assert/strict";
+import {
+  evaluateGuess, pickSong, describeSong, strikeOption, drawEvent, mergeSettings,
+} from "../spielen/logic.js";
+
+let n = 0;
+const test = (name, fn) => { fn(); n++; console.log("ok -", name); };
+
+const song = (spotify_id, extra = {}) => ({ id: spotify_id + "-row", spotify_id, title: spotify_id, artist: "X", played: false, is_joker: false, is_bluff: false, ...extra });
+const pool = [
+  { id: "anna", display_name: "Anna", songs: [song("A1"), song("SHARED"), song("J", { is_joker: true })] },
+  { id: "ben", display_name: "Ben", songs: [song("B1", { is_bluff: true }), song("SHARED")] },
+  { id: "cem", display_name: "Cem", songs: [song("C1", { played: true })] },
+  { id: "dora", display_name: "Dora", songs: [song("SHARED"), song("D1")] }, // anderes Team
+];
+const opp = ["anna", "ben", "cem"];
+
+test("eine Person, richtig", () => {
+  const r = evaluateGuess({ owners: ["anna"], guessIds: ["anna"] });
+  assert.equal(r.correct, true); assert.equal(r.cards, 1);
+});
+test("eine Person, falsch", () => {
+  const r = evaluateGuess({ owners: ["anna"], guessIds: ["ben"] });
+  assert.equal(r.correct, false); assert.equal(r.cards, 0);
+});
+test("geteilter Song, eine richtige Person reicht", () => {
+  const r = evaluateGuess({ owners: ["anna", "ben"], guessIds: ["ben"] });
+  assert.equal(r.correct, true); assert.equal(r.cards, 1);
+});
+test("geteilter Song, beide genannt = Extrakarte", () => {
+  const r = evaluateGuess({ owners: ["anna", "ben"], guessIds: ["ben", "anna"] });
+  assert.equal(r.correct, true); assert.equal(r.cards, 2);
+});
+test("mehrere genannt, gehört nur einer = keine Karte", () => {
+  const r = evaluateGuess({ owners: ["anna"], guessIds: ["anna", "ben"] });
+  assert.equal(r.correct, false); assert.equal(r.cards, 0);
+});
+test("mehrere genannt, aber nicht genau die richtigen", () => {
+  const r = evaluateGuess({ owners: ["anna", "ben"], guessIds: ["anna", "cem"] });
+  assert.equal(r.correct, false);
+  const r2 = evaluateGuess({ owners: ["anna", "ben"], guessIds: ["anna", "ben", "cem"] });
+  assert.equal(r2.correct, false);
+});
+test("Joker verdoppelt nur bei richtig", () => {
+  assert.equal(evaluateGuess({ owners: ["anna"], guessIds: ["anna"], isJoker: true }).cards, 2);
+  assert.equal(evaluateGuess({ owners: ["anna"], guessIds: ["ben"], isJoker: true }).cards, 0);
+  assert.equal(evaluateGuess({ owners: ["anna", "ben"], guessIds: ["anna", "ben"], isJoker: true }).cards, 4);
+});
+test("Bluff: Chip für das richtige Team", () => {
+  const ok = evaluateGuess({ owners: ["ben"], guessIds: ["ben"], isBluff: true });
+  assert.equal(ok.guessChips, 1); assert.equal(ok.otherChips, 0);
+  const bad = evaluateGuess({ owners: ["ben"], guessIds: ["anna"], isBluff: true });
+  assert.equal(bad.guessChips, 0); assert.equal(bad.otherChips, 1);
+});
+test("Wette", () => {
+  assert.equal(evaluateGuess({ owners: ["anna"], guessIds: ["anna"], bet: 3 }).guessChips, 3);
+  assert.equal(evaluateGuess({ owners: ["anna"], guessIds: ["ben"], bet: 2 }).guessChips, -2);
+});
+test("Geheimabstimmung nur bei richtig und einstimmig", () => {
+  assert.equal(evaluateGuess({ owners: ["anna"], guessIds: ["anna"], geheimUnanimous: true }).guessChips, 1);
+  assert.equal(evaluateGuess({ owners: ["anna"], guessIds: ["ben"], geheimUnanimous: true }).guessChips, 0);
+});
+test("describeSong zählt nur Besitzer im Gegnerteam", () => {
+  const d = describeSong(pool, opp, "SHARED");
+  assert.deepEqual(d.owners.sort(), ["anna", "ben"]);
+});
+test("pickSong nimmt keine gespielten Songs", () => {
+  for (let i = 0; i < 200; i++) {
+    const s = pickSong(pool, ["cem"], new Set());
+    assert.equal(s, null); // Cem hat nur einen gespielten Song
+  }
+  const seen = new Set();
+  for (let i = 0; i < 300; i++) seen.add(pickSong(pool, opp, new Set(["A1"])).spotify_id);
+  assert.ok(!seen.has("A1") && !seen.has("C1"));
+  assert.ok(seen.has("SHARED") && seen.has("B1") && seen.has("J"));
+});
+test("strikeOption lässt mindestens 2 übrig und streicht nie den Besitzer", () => {
+  for (let i = 0; i < 100; i++) {
+    const s = strikeOption(opp, ["anna"], []);
+    assert.ok(s === "ben" || s === "cem");
+  }
+  assert.equal(strikeOption(opp, ["anna"], ["ben"]), null);
+  assert.equal(strikeOption(["a", "b", "c", "d"], ["a", "b"], ["c"]), "d");
+  assert.equal(strikeOption(["a", "b", "c"], ["a", "b", "c"], []), null);
+});
+test("drawEvent respektiert Wahrscheinlichkeit und Schalter", () => {
+  const s = mergeSettings({ eventChance: 0 });
+  for (let i = 0; i < 50; i++) assert.equal(drawEvent(s), null);
+  const all = mergeSettings({ eventChance: 100, events: { pantomime: false, summen: false, intro: false, einwort: true, geheim: false } });
+  for (let i = 0; i < 50; i++) assert.equal(drawEvent(all), "einwort");
+});
+
+console.log(`\nAlle ${n} Regel-Tests OK`);

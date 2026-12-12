@@ -1,0 +1,239 @@
+// =====================================================================
+//  Anlegen-Seite: Jede Person loggt sich ein und pflegt ihre Songliste.
+// ---------------------------------------------------------------------
+//  Ablauf:
+//   1. Login (Benutzername + Passwort vom Admin)
+//   2. Liste laden (rpc "my_songs") – sie liegt in Supabase, also sieht
+//      man auf jedem Gerät immer den aktuellen Stand.
+//   3. Suchen (Edge Function "spotify-search"), probehören (Spotify-Embed,
+//      sonst Apple-Vorschau), hinzufügen (rpc "add_song").
+//   4. Markieren: Peinlichkeits-Joker (genau 1), Bluff (bis zu 2).
+//
+//  Admin-Sonderfall: anlegen/?konto=<id> bearbeitet die Liste eines
+//  anderen Kontos (praktisch für Testkonten). Der Link kommt von der
+//  Admin-Seite.
+// =====================================================================
+import { CONFIG } from "../assets/config.js";
+import {
+  rpc, h, fill, toast, currentAccount, renderLogin, renderUserBar, searchSpotify, applePreview,
+} from "../assets/api.js";
+
+const app = document.getElementById("app");
+const userbar = document.getElementById("userbar");
+const targetId = new URLSearchParams(location.search).get("konto"); // nur für Admin
+
+let me = null;        // eingeloggtes Konto
+let songs = [];       // aktuelle Liste
+let results = [];     // Suchergebnisse
+let openPreview = null; // spotify_id der offenen Vorschau
+let audio = null;     // laufende Apple-Vorschau
+let lastQuery = "";   // Suchtext bleibt nach dem Hinzufügen stehen
+let firstRender = true;
+let searchSeq = 0;    // verhindert, dass alte Suchantworten neue überschreiben
+
+start();
+
+async function start() {
+  try {
+    me = await currentAccount();
+  } catch (e) {
+    app.replaceChildren(h("p", { class: "error" }, "Keine Verbindung zur Datenbank: " + e.message));
+    return;
+  }
+  if (!me) {
+    userbar.replaceChildren();
+    renderLogin(app, { title: "Einloggen für deine Songliste", onLogin: () => start() });
+    return;
+  }
+  renderUserBar(userbar, me, () => start());
+  await loadSongs();
+  render();
+}
+
+function params(extra = {}) {
+  return targetId ? { ...extra, p_account_id: targetId } : extra;
+}
+
+async function loadSongs() {
+  songs = await rpc("my_songs", params());
+}
+
+async function act(fn) {
+  try { await fn(); } catch (e) {
+    toast(e.message, "error");
+    if (e.isAuth) start();
+  }
+}
+
+// ---------------------------------------------------------------------
+function render() {
+  const unplayed = songs.filter((s) => !s.played).length;
+  const min = CONFIG.MIN_SONGS;
+  const done = unplayed >= min;
+  const joker = songs.find((s) => s.is_joker);
+  const bluffs = songs.filter((s) => s.is_bluff).length;
+
+  const q = h("input", { type: "search", placeholder: "Titel und/oder Interpret, z. B. „Mr. Brightside Killers“", autocomplete: "off" });
+  q.value = lastQuery;
+  const resultList = h("ul", { class: "songs" });
+  const status = h("p", { class: "hint" });
+  resultList.replaceChildren(...results.map((t) => resultRow(t)));
+  let timer;
+  q.addEventListener("input", () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => runSearch(q.value, resultList, status), 450);
+  });
+
+  fill(app,
+    targetId ? h("div", { class: "testbanner" }, "Admin-Modus: Du bearbeitest die Liste eines anderen Kontos.") : null,
+    me.is_test ? h("div", { class: "testbanner" }, "Testkonto: Diese Liste wird nur in Testspielen benutzt.") : null,
+    me.role === "admin" && !targetId ? h("div", { class: "testbanner" }, "Du bist als Admin eingeloggt. Der Admin spielt nicht mit; für deine eigene Liste mit deinem Spielerkonto einloggen.") : null,
+
+    h("div", { class: "card" },
+      h("h2", {}, done ? "Deine Liste ist bereit 🎉" : `Noch ${min - unplayed} Songs bis ${min}`),
+      h("div", { class: `progress ${done ? "done" : ""}` }, h("div", { style: `width:${Math.min(100, (unplayed / min) * 100)}%` })),
+      h("p", { class: "hint" },
+        `${unplayed} ungespielte Songs`, songs.length > unplayed ? ` · ${songs.length - unplayed} schon gespielt` : "",
+        ` · Joker: ${joker ? "gesetzt" : "fehlt noch"} · Bluffs: ${bluffs}/2`),
+      h("details", {},
+        h("summary", {}, "Wie funktioniert das?"),
+        h("ul", { class: "hint" },
+          h("li", {}, `Such dir mindestens ${min} Songs, die zu dir passen. Das andere Team muss später erraten, dass sie von dir sind.`),
+          h("li", {}, "Mit ▶ hörst du kurz rein, damit du die richtige Version erwischst."),
+          h("li", {}, "😳 Peinlichkeits-Joker: Markiere genau einen Song, für den du dich ein bisschen schämst. Wird er richtig erraten, zählt er doppelt."),
+          h("li", {}, "🎭 Bluff: Bis zu zwei Songs, die eigentlich gar nicht nach dir klingen. Fällt das andere Team drauf rein, bekommt dein Team einen Chip."),
+          h("li", {}, "Alles wird sofort gespeichert. Du kannst jederzeit wiederkommen und weitermachen."),
+          h("li", {}, "Schon gespielte Songs kommen nicht wieder dran. Für die nächste Runde brauchst du wieder genug ungespielte."),
+        ),
+      ),
+    ),
+
+    h("div", { class: "card" },
+      h("h2", {}, "Songs suchen"),
+      q, status, resultList,
+    ),
+
+    h("div", { class: "card" },
+      h("h2", {}, `Deine Liste (${songs.length})`),
+      songs.length ? h("ul", { class: "songs" }, songs.map(songRow)) : h("p", { class: "empty" }, "Noch keine Songs. Such oben nach deinem ersten!"),
+    ),
+
+    !targetId ? passwordCard() : null,
+  );
+  if (firstRender) { q.focus(); firstRender = false; }
+}
+
+async function runSearch(text, list, status) {
+  lastQuery = text;
+  if (text.trim().length < 2) { results = []; list.replaceChildren(); status.textContent = ""; return; }
+  status.textContent = "Suche …";
+  const mySeq = ++searchSeq;
+  try {
+    const found = await searchSpotify(text);
+    if (mySeq !== searchSeq) return;
+    results = found;
+    status.textContent = results.length ? "" : "Nichts gefunden. Probier Titel plus Interpret.";
+    list.replaceChildren(...results.map((t) => resultRow(t)));
+  } catch (e) {
+    status.textContent = e.message;
+    if (/angemeldet/i.test(e.message)) start();
+  }
+}
+
+function resultRow(t) {
+  const inList = songs.some((s) => s.spotify_id === t.spotify_id);
+  const li = h("li", {},
+    t.cover_url ? h("img", { class: "cover", src: t.cover_url, alt: "" }) : h("div", { class: "cover" }),
+    h("div", { class: "meta" }, h("b", {}, t.title), h("small", {}, `${t.artist}${t.year ? " · " + t.year : ""}${t.album ? " · " + t.album : ""}`)),
+    h("button", { class: "icon", title: "Reinhören", onclick: () => togglePreview(li, t) }, "▶"),
+    inList
+      ? h("button", { class: "icon", title: "Schon in deiner Liste", disabled: true }, "✓")
+      : h("button", { class: "icon okb", title: "Hinzufügen", onclick: () => act(async () => {
+          songs = await rpc("add_song", params({ p_song: t }));
+          toast(`„${t.title}“ hinzugefügt`);
+          render();
+        }) }, "+"),
+  );
+  return li;
+}
+
+function songRow(s) {
+  const li = h("li", { class: s.played ? "played" : "" },
+    s.cover_url ? h("img", { class: "cover", src: s.cover_url, alt: "" }) : h("div", { class: "cover" }),
+    h("div", { class: "meta" },
+      h("b", {}, s.title,
+        s.is_joker ? h("span", { class: "badge joker" }, "Joker") : null,
+        s.is_bluff ? h("span", { class: "badge bluff" }, "Bluff") : null,
+        s.played ? h("span", { class: "badge played" }, "schon gespielt") : null),
+      h("small", {}, s.artist + (s.album ? " · " + s.album : ""))),
+    h("button", { class: "icon", title: "Reinhören", onclick: () => togglePreview(li, s) }, "▶"),
+    h("button", { class: `icon ${s.is_joker ? "on" : ""}`, title: "Peinlichkeits-Joker (genau einer)",
+      onclick: () => setFlag(s, s.is_joker ? "none" : "joker") }, "😳"),
+    h("button", { class: `icon ${s.is_bluff ? "on" : ""}`, title: "Bluff-Song (höchstens zwei)",
+      onclick: () => setFlag(s, s.is_bluff ? "none" : "bluff") }, "🎭"),
+    h("button", { class: "icon", title: "Entfernen", onclick: () => {
+      if (!window.confirm(`„${s.title}“ aus der Liste entfernen?`)) return;
+      act(async () => { songs = await rpc("remove_song", params({ p_song_id: s.id })); render(); });
+    } }, "🗑"),
+  );
+  return li;
+}
+
+function setFlag(s, flag) {
+  act(async () => {
+    songs = await rpc("set_song_flag", params({ p_song_id: s.id, p_flag: flag }));
+    render();
+  });
+}
+
+// Vorschau: Spotify-Embed unter der Zeile. Ohne Spotify-Login spielt es
+// ca. 30 Sekunden. Zusätzlich ein Knopf für die Apple-Vorschau.
+function togglePreview(li, t) {
+  const next = li.nextElementSibling;
+  if (next?.classList.contains("preview")) {
+    next.remove();
+    stopAudio();
+    openPreview = null;
+    return;
+  }
+  document.querySelectorAll("li.preview").forEach((n) => n.remove());
+  stopAudio();
+  openPreview = t.spotify_id;
+  const appleBtn = h("button", { class: "small", onclick: async () => {
+    appleBtn.disabled = true;
+    appleBtn.textContent = "Suche Apple-Vorschau …";
+    const url = t.preview_url || (await applePreview(t.title, t.artist));
+    if (!url) { appleBtn.textContent = "Keine Apple-Vorschau gefunden"; return; }
+    stopAudio();
+    audio = new Audio(url);
+    audio.play();
+    appleBtn.textContent = "Apple-Vorschau läuft";
+  } }, "Spielt nicht? Apple-Vorschau");
+  li.after(h("li", { class: "preview", style: "display:block" },
+    h("iframe", {
+      class: "embed", height: "80", loading: "lazy",
+      allow: "autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture",
+      src: `https://open.spotify.com/embed/track/${t.spotify_id}?utm_source=generator&theme=0`,
+    }),
+    appleBtn,
+  ));
+}
+function stopAudio() { if (audio) { audio.pause(); audio = null; } }
+
+function passwordCard() {
+  const oldP = h("input", { type: "password", autocomplete: "current-password" });
+  const newP = h("input", { type: "password", autocomplete: "new-password" });
+  const msg = h("p", { class: "hint" });
+  return h("details", { class: "card" },
+    h("summary", {}, "Passwort ändern"),
+    h("label", {}, "Altes Passwort"), oldP,
+    h("label", {}, "Neues Passwort (mind. 6 Zeichen)"), newP,
+    h("div", { class: "row", style: "margin-top:12px" },
+      h("button", { class: "secondary", onclick: () => act(async () => {
+        await rpc("change_password", { p_old: oldP.value, p_new: newP.value });
+        oldP.value = newP.value = "";
+        msg.textContent = "Passwort geändert.";
+      }) }, "Ändern")),
+    msg,
+  );
+}

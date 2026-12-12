@@ -1,0 +1,183 @@
+// =====================================================================
+//  Gemeinsamer Code für alle Seiten: Datenbank-Aufrufe, Login, Suche.
+// ---------------------------------------------------------------------
+//  Alle Datenbank-Zugriffe laufen über rpc(): Das ruft eine Funktion aus
+//  supabase/schema.sql auf (z. B. "add_song") und hängt automatisch das
+//  Login-Token an. Fehlermeldungen der Datenbank kommen als Error mit
+//  deutschem Text zurück und können direkt angezeigt werden.
+//
+//  Fehlersuche: Im Browser F12 → Konsole. Jeder Aufruf wird dort mit
+//  [rpc] protokolliert, Fehler rot.
+// =====================================================================
+import { CONFIG } from "./config.js";
+
+const SESSION_KEY = "whds.session";
+
+// ---- Sitzung (Login-Token im Browser) -------------------------------
+export function getSession() {
+  try { return JSON.parse(localStorage.getItem(SESSION_KEY)) || null; } catch { return null; }
+}
+function setSession(s) {
+  if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+  else localStorage.removeItem(SESSION_KEY);
+}
+
+// ---- Datenbank-Funktion aufrufen --------------------------------------
+export async function rpc(name, params = {}, { withToken = true } = {}) {
+  const body = { ...params };
+  if (withToken) body.p_token = getSession()?.token ?? "";
+  const res = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/${name}`, {
+    method: "POST",
+    headers: { apikey: CONFIG.SUPABASE_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  if (!res.ok) {
+    console.error("[rpc]", name, res.status, data);
+    const msg = data?.message || `Fehler ${res.status} bei ${name}`;
+    const err = new Error(msg);
+    err.isAuth = data?.hint === "auth";
+    if (err.isAuth) setSession(null);
+    throw err;
+  }
+  console.debug("[rpc]", name, "ok");
+  return data;
+}
+
+// ---- Login / Logout -------------------------------------------------
+export async function login(username, password) {
+  const r = await rpc("login", { p_username: username, p_password: password }, { withToken: false });
+  setSession({ token: r.token, account: r.account });
+  return r.account;
+}
+export async function logout() {
+  try { await rpc("logout"); } catch { /* egal */ }
+  setSession(null);
+}
+// Prüft, ob das gespeicherte Token noch gilt. Gibt das Konto oder null zurück.
+export async function currentAccount() {
+  const s = getSession();
+  if (!s) return null;
+  try {
+    const acc = await rpc("me");
+    setSession({ token: s.token, account: acc });
+    return acc;
+  } catch (e) {
+    if (e.isAuth) return null;
+    throw e;
+  }
+}
+
+// ---- Spotify-Suche über die Edge Function --------------------------
+export async function searchSpotify(q) {
+  const res = await fetch(`${CONFIG.SUPABASE_URL}/functions/v1/spotify-search`, {
+    method: "POST",
+    headers: { apikey: CONFIG.SUPABASE_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ q, token: getSession()?.token ?? "" }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    console.error("[spotify-search]", res.status, data);
+    throw new Error(data.error || `Suche fehlgeschlagen (${res.status})`);
+  }
+  return data.tracks || [];
+}
+
+// ---- Apple-Vorschau als Ersatz, wenn Spotify keine liefert ----------
+// iTunes-Suche per JSONP (braucht keinen Schlüssel).
+export function applePreview(title, artist) {
+  return new Promise((resolve) => {
+    const cb = "itcb" + Math.random().toString(36).slice(2);
+    const s = document.createElement("script");
+    const done = (v) => { delete window[cb]; s.remove(); resolve(v); };
+    window[cb] = (data) => done(data?.results?.find((r) => r.previewUrl)?.previewUrl || null);
+    s.onerror = () => done(null);
+    const term = encodeURIComponent(`${artist} ${title}`);
+    s.src = `https://itunes.apple.com/search?term=${term}&entity=song&limit=5&country=DE&callback=${cb}`;
+    document.head.appendChild(s);
+    setTimeout(() => window[cb] && done(null), 8000);
+  });
+}
+
+// ---- Kleine UI-Helfer -----------------------------------------------
+export function h(tag, attrs = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "class") el.className = v;
+    else if (k === "html") el.innerHTML = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of children.flat()) {
+    if (c == null || c === false) continue;
+    el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return el;
+}
+
+// Wie el.replaceChildren(...), lässt aber null/false weg (sonst stünde „null“ da).
+export function fill(el, ...children) {
+  el.replaceChildren(...children.flat().filter((c) => c != null && c !== false));
+}
+
+let toastTimer;
+export function toast(msg, kind = "ok") {
+  let t = document.getElementById("toast");
+  if (!t) { t = h("div", { id: "toast", class: "toast" }); document.body.append(t); }
+  t.textContent = msg;
+  t.className = `toast show ${kind}`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.className = "toast"), kind === "error" ? 5000 : 2500);
+}
+
+export function randomPassword(len = 8) {
+  const chars = "abcdefghjkmnpqrstuvwxyz23456789";
+  const buf = crypto.getRandomValues(new Uint32Array(len));
+  return Array.from(buf, (n) => chars[n % chars.length]).join("");
+}
+
+// Zeigt ein Login-Formular in `root` und ruft onLogin(account) auf.
+// requireAdmin: nur Admin darf rein.
+export function renderLogin(root, { title, onLogin, requireAdmin = false }) {
+  const err = h("p", { class: "error" });
+  const user = h("input", { type: "text", autocomplete: "username", placeholder: "Benutzername", autocapitalize: "none" });
+  const pass = h("input", { type: "password", autocomplete: "current-password", placeholder: "Passwort" });
+  const btn = h("button", { class: "primary", type: "submit" }, "Einloggen");
+  const form = h("form", { class: "card login" },
+    h("h2", {}, title),
+    h("label", {}, "Benutzername"), user,
+    h("label", {}, "Passwort"), pass,
+    btn, err);
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    err.textContent = "";
+    btn.disabled = true;
+    try {
+      const acc = await login(user.value, pass.value);
+      if (requireAdmin && acc.role !== "admin") {
+        await logout();
+        throw new Error("Diese Seite ist nur für den Admin-Account.");
+      }
+      onLogin(acc);
+    } catch (ex) {
+      err.textContent = ex.message;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  root.replaceChildren(form);
+  user.focus();
+}
+
+// Kopfzeile mit Name und Logout.
+export function renderUserBar(el, account, onLogout) {
+  el.replaceChildren(
+    h("span", {}, `Eingeloggt als `, h("b", {}, account.display_name),
+      account.is_test ? h("span", { class: "badge test" }, "Test") : null,
+      account.role === "admin" ? h("span", { class: "badge admin" }, "Admin") : null),
+    h("button", { class: "ghost small", onclick: async () => { await logout(); onLogout(); } }, "Abmelden"),
+  );
+}

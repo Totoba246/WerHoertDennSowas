@@ -1,0 +1,607 @@
+// =====================================================================
+//  Spielen-Seite: läuft am Spieleabend auf dem Laptop (Admin-Login).
+// ---------------------------------------------------------------------
+//  Bildschirme:
+//   1. Übersicht/Einrichtung  (renderSetup)  Teams, Regeln, Player, Start
+//   2. Spiel                  (renderGame)   ein Zug nach dem anderen
+//
+//  Ablauf eines Zugs (state.current.phase):
+//   idle   → "Song ziehen": evtl. Ereigniskarte, Song auswählen
+//   event  → Ereigniskarte anzeigen
+//   timed  → Pantomime/Summen mit Zeit; nur bei Erfolg weiter zu "guess"
+//   guess  → hören, Titel/Interpret, Chips (streichen, wetten), Tipp
+//   reveal → Auflösung, Punkte verteilen, Song als gespielt speichern
+//
+//  Der Spielstand wird nach jedem Schritt in Supabase gespeichert
+//  (Tabelle games). Lädt man die Seite neu, kann man weiterspielen.
+//  Die eigentlichen Regeln (wer bekommt was) stehen in logic.js.
+// =====================================================================
+import {
+  rpc, h, fill, toast, currentAccount, renderLogin, renderUserBar,
+} from "../assets/api.js";
+import {
+  EVENT_CARDS, mergeSettings, drawEvent, pickSong, strikeOption, evaluateGuess,
+} from "./logic.js";
+import {
+  EmbedPlayer, SdkPlayer, sdkAvailable, sdkConnected, sdkLogin, sdkDisconnect, sdkHandleRedirect,
+} from "./player.js";
+
+const $ = (id) => document.getElementById(id);
+const app = $("app"), userbar = $("userbar"), scoreEl = $("score"), historyEl = $("history"), bannerEl = $("banner");
+const playerbox = $("playerbox");
+const TEAM_COLORS = ["var(--teamA)", "var(--teamB)"];
+const LS_SETTINGS = "whds.lastSettings";
+const LS_PLAYER = "whds.playerMode";
+
+let pool = [];        // Spieler mit Songs (aus game_pool)
+let game = null;      // { id, is_test, settings, teams, state }
+let player = null;    // EmbedPlayer oder SdkPlayer
+let timerHandle = null;
+
+start();
+
+// =====================================================================
+//  Start und Login
+// =====================================================================
+async function start() {
+  try { if (await sdkHandleRedirect()) toast("Mit Spotify verbunden"); } catch (e) { toast(e.message, "error"); }
+  let me;
+  try { me = await currentAccount(); } catch (e) {
+    app.replaceChildren(h("p", { class: "error" }, "Keine Verbindung zur Datenbank: " + e.message));
+    return;
+  }
+  if (!me || me.role !== "admin") {
+    userbar.replaceChildren();
+    renderLogin(app, { title: "Spielleitung: Admin-Login", requireAdmin: true, onLogin: () => start() });
+    return;
+  }
+  renderUserBar(userbar, me, () => start());
+  renderSetup();
+}
+
+async function act(fn) {
+  try { await fn(); } catch (e) {
+    console.error(e);
+    toast(e.message, "error");
+    if (e.isAuth) start();
+  }
+}
+
+const nameOf = (id) => pool.find((p) => p.id === id)?.display_name ?? "?";
+const unplayedCount = (p) => p.songs.filter((s) => !s.played).length;
+
+// =====================================================================
+//  1. Übersicht und Einrichtung
+// =====================================================================
+const setup = {
+  isTest: false,
+  assign: {},                 // spielerId → 0 / 1
+  teamNames: ["Team 1", "Team 2"],
+  settings: mergeSettings(JSON.parse(localStorage.getItem(LS_SETTINGS) || "null")),
+};
+
+async function renderSetup() {
+  game = null;
+  stopTimer();
+  playerbox.hidden = true;
+  scoreEl.replaceChildren();
+  historyEl.replaceChildren();
+  bannerEl.replaceChildren(setup.isTest ? testBanner() : "");
+  app.replaceChildren(h("p", { class: "muted" }, "Lade …"));
+  let games = [];
+  try {
+    [pool, games] = await Promise.all([rpc("game_pool", { p_is_test: setup.isTest }), rpc("game_list")]);
+  } catch (e) { toast(e.message, "error"); if (e.isAuth) start(); return; }
+
+  const running = games.filter((g) => g.status === "running");
+  const s = setup.settings;
+
+  // --- Teams ---
+  const teamBox = h("div", {});
+  const drawTeams = () => {
+    const counts = [0, 1].map((t) => pool.filter((p) => setup.assign[p.id] === t).length);
+    teamBox.replaceChildren(
+      h("div", { class: "grid2" }, [0, 1].map((t) => h("div", {},
+        h("label", {}, `Name Team ${t + 1} (${counts[t]} Personen)`),
+        h("input", { type: "text", value: setup.teamNames[t], oninput: (e) => (setup.teamNames[t] = e.target.value) })))),
+      h("p", { class: "hint" }, "Klick auf eine Person: Team 1 → Team 2 → nicht dabei. Zahl = ungespielte Songs."),
+      pool.length
+        ? h("div", {}, pool.map((p) => h("span", {
+            class: `assign-team ${setup.assign[p.id] === 0 ? "t0" : setup.assign[p.id] === 1 ? "t1" : ""}`,
+            onclick: () => {
+              const cur = setup.assign[p.id];
+              if (cur === undefined) setup.assign[p.id] = 0;
+              else if (cur === 0) setup.assign[p.id] = 1;
+              else delete setup.assign[p.id];
+              drawTeams();
+            },
+          }, `${p.display_name} `, h("span", { class: `badge ${unplayedCount(p) >= 5 ? "ok" : ""}` }, unplayedCount(p)),
+            setup.assign[p.id] === 0 ? " · T1" : setup.assign[p.id] === 1 ? " · T2" : "")))
+        : h("p", { class: "empty" }, setup.isTest
+            ? "Keine Testspieler. Auf der Admin-Seite „Testspieler erzeugen“ klicken."
+            : "Noch keine Spielerkonten. Leg sie auf der Admin-Seite an."),
+    );
+  };
+  drawTeams();
+
+  // --- Regeln ---
+  const num = (key, label, min, max) => h("div", {},
+    h("label", {}, label),
+    h("input", { type: "number", min, max, value: s[key], oninput: (e) => (s[key] = Number(e.target.value)) }));
+  const rules = h("div", {},
+    h("div", { class: "grid2" },
+      num("targetCards", "Zielanzahl Karten (beide Teams)", 1, 50),
+      num("eventChance", "Ereigniskarte pro Zug (%)", 0, 100),
+      num("eventSeconds", "Zeit für Pantomime und Summen (s)", 5, 300),
+      num("introSeconds", "Länge des Intros (s)", 1, 30),
+      num("startChips", "Startchips je Team", 0, 20),
+      num("maxBet", "Höchster Wett-Einsatz (Chips)", 0, 20),
+    ),
+    h("h3", {}, "Ereigniskarten"),
+    h("div", {}, EVENT_CARDS.map((c) => h("label", { style: "display:inline-block;margin-right:16px" },
+      h("input", { type: "checkbox", checked: s.events[c.id], onchange: (e) => (s.events[c.id] = e.target.checked) }),
+      ` ${c.icon} ${c.name}`))),
+    h("h3", {}, "Chips gegen Karten"),
+    h("div", { class: "row" },
+      h("label", {}, h("input", { type: "checkbox", checked: s.exchange, onchange: (e) => (s.exchange = e.target.checked) }), " erlaubt, Kurs:"),
+      h("input", { type: "number", min: 1, max: 50, value: s.exchangeRate, style: "width:90px",
+        oninput: (e) => (s.exchangeRate = Number(e.target.value)) }),
+      h("span", { class: "muted" }, "Chips = 1 Karte")),
+  );
+
+  fill(app,
+    running.length ? h("div", { class: "card" },
+      h("h2", {}, "Laufende Spiele"),
+      h("table", {}, h("tbody", {}, running.map((g) => h("tr", {},
+        h("td", {}, new Date(g.updated_at).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })),
+        h("td", {}, g.is_test ? h("span", { class: "badge test" }, "Test") : ""),
+        h("td", {}, (g.teams || []).map((t, i) => `${t.name}: ${g.score?.[i]?.cards ?? 0}`).join(" · ")),
+        h("td", { style: "text-align:right" },
+          h("button", { class: "secondary small", onclick: () => act(() => resumeGame(g.id)) }, "Fortsetzen"), " ",
+          h("button", { class: "small badb", onclick: () => {
+            if (!window.confirm("Dieses Spiel löschen? Gespielte Songs bleiben gespielt.")) return;
+            act(async () => { await rpc("game_delete", { p_game_id: g.id }); renderSetup(); });
+          } }, "Löschen")),
+      ))))) : null,
+
+    h("div", { class: "card" },
+      h("h2", {}, "Neues Spiel"),
+      h("div", { class: "row" },
+        h("button", { class: setup.isTest ? "" : "secondary", onclick: () => { setup.isTest = false; setup.assign = {}; renderSetup(); } }, "Echtes Spiel"),
+        h("button", { class: setup.isTest ? "secondary" : "", onclick: () => { setup.isTest = true; setup.assign = {}; renderSetup(); } }, "Testspiel"),
+        h("span", { class: "muted" }, setup.isTest ? "Nur Testkonten, ihre gespielten Songs lassen sich zurücksetzen." : "Mit den echten Listen. Gespielte Songs kommen nie wieder.")),
+      h("h3", {}, "Teams"), teamBox,
+    ),
+    h("details", { class: "card" }, h("summary", {}, h("b", {}, "Regeln für dieses Spiel")), rules),
+    h("div", { class: "card" }, h("h2", {}, "Wiedergabe"), playerSetup()),
+    h("div", { style: "text-align:center" },
+      h("button", { class: "primary big", onclick: () => act(createGame) }, "Spiel starten")),
+  );
+}
+
+function testBanner() {
+  return h("div", { class: "testbanner" }, "🧪 Testmodus: Es werden nur Testkonten benutzt. Echte Listen bleiben unberührt.");
+}
+
+function playerSetup() {
+  const mode = localStorage.getItem(LS_PLAYER) || "embed";
+  const set = (m) => { localStorage.setItem(LS_PLAYER, m); player = null; renderSetup(); };
+  return h("div", {},
+    h("div", { class: "row" },
+      h("button", { class: mode === "embed" ? "secondary" : "", onclick: () => set("embed") }, "Spotify-Embed (einfach)"),
+      h("button", { class: mode === "sdk" ? "secondary" : "", disabled: !sdkAvailable(), onclick: () => set("sdk") }, "Spotify-Player (Premium)")),
+    mode === "embed"
+      ? h("p", { class: "hint" }, "Spielt ganze Songs, wenn du in diesem Browser auf open.spotify.com mit deinem Premium-Konto eingeloggt bist. Sonst nur ca. 30 Sekunden.")
+      : h("div", {},
+          h("p", { class: "hint" }, sdkConnected() ? "✓ Mit Spotify verbunden." : "Noch nicht verbunden."),
+          h("div", { class: "row" },
+            h("button", { onclick: () => act(sdkLogin) }, sdkConnected() ? "Neu verbinden" : "Mit Spotify verbinden"),
+            sdkConnected() ? h("button", { class: "ghost", onclick: () => { sdkDisconnect(); renderSetup(); } }, "Trennen") : null)),
+    !sdkAvailable() ? h("p", { class: "hint" }, "Für den Premium-Player muss SPOTIFY_CLIENT_ID in assets/config.js stehen (siehe Anleitung).") : null,
+  );
+}
+
+async function createGame() {
+  const teams = [0, 1].map((t) => ({
+    name: setup.teamNames[t].trim() || `Team ${t + 1}`,
+    playerIds: pool.filter((p) => setup.assign[p.id] === t).map((p) => p.id),
+  }));
+  if (teams.some((t) => t.playerIds.length < 2)) throw new Error("Jedes Team braucht mindestens 2 Personen.");
+  const s = setup.settings;
+  localStorage.setItem(LS_SETTINGS, JSON.stringify(s));
+  const state = {
+    teamsState: teams.map(() => ({ cards: 0, chips: s.startChips })),
+    turnTeam: Math.random() < 0.5 ? 0 : 1,
+    turnNo: 1,
+    playedNow: [],
+    history: [],
+    current: null,
+    winner: null,
+  };
+  const id = await rpc("game_create", { p_is_test: setup.isTest, p_settings: s, p_teams: teams, p_state: state });
+  game = { id, is_test: setup.isTest, settings: s, teams, state };
+  await enterGame();
+}
+
+async function resumeGame(id) {
+  const g = await rpc("game_get", { p_game_id: id });
+  pool = await rpc("game_pool", { p_is_test: g.is_test });
+  game = { id: g.id, is_test: g.is_test, settings: mergeSettings(g.settings), teams: g.teams, state: g.state };
+  await enterGame();
+}
+
+async function enterGame() {
+  const mode = localStorage.getItem(LS_PLAYER) || "embed";
+  if (!player) player = mode === "sdk" && sdkConnected() ? new SdkPlayer() : new EmbedPlayer($("embedhost"));
+  playerbox.hidden = false;
+  setupPlayerControls();
+  try { await player.init(); } catch (e) { toast(e.message, "error"); }
+  if (game.state.current?.song) await player.load(game.state.current.song.spotify_id).catch(() => {});
+  renderGame();
+}
+
+// =====================================================================
+//  Player-Bedienung (bleibt über alle Bildschirme bestehen)
+// =====================================================================
+let controlsFor = null;
+function setupPlayerControls() {
+  if (controlsFor === player) return;   // schon für diesen Player eingerichtet
+  controlsFor = player;
+  const fmt = (ms) => { const s = Math.floor((ms || 0) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+  player.onUpdate((st) => {
+    $("btnPlay").textContent = st.paused ? "▶" : "⏸";
+    $("prog").style.width = st.duration ? `${(st.position / st.duration) * 100}%` : "0%";
+    let t = `${fmt(st.position)} / ${fmt(st.duration)}`;
+    if (st.duration && st.duration <= 31000 && player instanceof EmbedPlayer) t += " · nur Vorschau: in diesem Browser bei open.spotify.com einloggen";
+    $("time").textContent = t;
+  });
+  $("btnPlay").onclick = () => act(() => player.toggle());
+  $("btnRestart").onclick = () => act(() => player.playFromStart());
+}
+
+function setPlayerVisible(show) {
+  playerbox.style.display = show ? "" : "none";
+}
+
+// =====================================================================
+//  2. Spielbildschirm
+// =====================================================================
+const st = () => game.state;
+const cur = () => game.state.current;
+const opponentIdx = () => 1 - st().turnTeam;
+const opponentIds = () => game.teams[opponentIdx()].playerIds;
+
+async function save() {
+  try {
+    await rpc("game_save", { p_game_id: game.id, p_state: game.state, p_status: game.state.finished ? "finished" : "running" });
+  } catch (e) { toast("Speichern fehlgeschlagen: " + e.message, "error"); }
+}
+
+function renderGame() {
+  stopTimer();
+  bannerEl.replaceChildren(game.is_test ? testBanner() : "");
+  renderScore();
+  renderHistory();
+  const c = cur();
+  const phase = st().winner != null && !c ? "winner" : c?.phase || "idle";
+  playerbox.classList.toggle("revealed", phase === "reveal");
+  setPlayerVisible(["guess", "reveal"].includes(phase) || (phase === "timed" && c.event === "summen"));
+  const views = { idle: viewIdle, event: viewEvent, timed: viewTimed, guess: viewGuess, reveal: viewReveal, winner: viewWinner };
+  app.replaceChildren(h("div", { class: "card phase" }, views[phase]()));
+}
+
+function renderScore() {
+  const s = game.settings;
+  scoreEl.replaceChildren(h("div", { class: "scoreboard" }, game.teams.map((t, i) => {
+    const ts = st().teamsState[i];
+    const adj = (key, d) => () => { ts[key] = Math.max(0, ts[key] + d); checkWinner(); save(); renderGame(); };
+    return h("div", { class: `team ${st().turnTeam === i && st().winner == null ? "active" : ""}`, style: `--tc:${TEAM_COLORS[i]}` },
+      h("h2", {}, t.name, st().turnTeam === i && st().winner == null ? " · ist dran" : ""),
+      h("div", { class: "members" }, t.playerIds.map(nameOf).join(", ")),
+      h("div", { class: "nums" },
+        h("div", {}, h("b", {}, ts.cards), ` / ${s.targetCards} Karten`),
+        h("div", {}, h("b", {}, ts.chips), " Chips")),
+      s.exchange && ts.chips >= s.exchangeRate && st().winner == null
+        ? h("button", { class: "small", onclick: () => {
+            ts.chips -= s.exchangeRate; ts.cards += 1;
+            logHistory(`${t.name} tauscht ${s.exchangeRate} Chips gegen 1 Karte`);
+            checkWinner(); save(); renderGame();
+          } }, `${s.exchangeRate} Chips → 1 Karte`) : null,
+      h("details", {}, h("summary", {}, "Korrigieren"),
+        h("div", { class: "row" },
+          "Karten", h("button", { class: "small", onclick: adj("cards", -1) }, "−"), h("button", { class: "small", onclick: adj("cards", 1) }, "+"),
+          "Chips", h("button", { class: "small", onclick: adj("chips", -1) }, "−"), h("button", { class: "small", onclick: adj("chips", 1) }, "+"))),
+    );
+  })));
+}
+
+function renderHistory() {
+  const items = [...st().history].reverse();
+  historyEl.replaceChildren(items.length ? h("details", { class: "card" },
+    h("summary", {}, `Verlauf (${items.length})`),
+    h("ul", {}, items.map((x) => h("li", {}, x.text)))) : "");
+}
+
+function logHistory(text) {
+  st().history.push({ turnNo: st().turnNo, text: `Zug ${st().turnNo}: ${text}` });
+}
+
+function checkWinner() {
+  const i = st().teamsState.findIndex((t) => t.cards >= game.settings.targetCards);
+  st().winner = i >= 0 ? i : null;
+}
+
+// ---- idle: Song ziehen ----------------------------------------------
+function viewIdle() {
+  const team = game.teams[st().turnTeam];
+  return h("div", {},
+    h("h2", { style: `color:${TEAM_COLORS[st().turnTeam]}` }, `${team.name} ist dran`),
+    h("p", { class: "muted" }, `Ihr ratet einen Song von ${game.teams[opponentIdx()].name}: ${opponentIds().map(nameOf).join(", ")}`),
+    h("button", { class: "primary big", onclick: () => act(drawTurn) }, "🎲 Song ziehen"),
+    h("div", { style: "margin-top:24px" },
+      h("button", { class: "ghost small", onclick: () => { stopPlayback(); renderSetup(); } }, "Zur Übersicht (Spiel bleibt gespeichert)"), " ",
+      h("button", { class: "ghost small", onclick: () => {
+        if (!window.confirm("Spiel jetzt beenden?")) return;
+        game.state.finished = true; act(async () => { await save(); renderSetup(); });
+      } }, "Spiel beenden")),
+  );
+}
+
+async function drawTurn() {
+  const song = pickSong(pool, opponentIds(), new Set(st().playedNow));
+  if (!song) {
+    toast(`${game.teams[opponentIdx()].name} hat keine ungespielten Songs mehr.`, "error");
+    return;
+  }
+  const event = drawEvent(game.settings);
+  st().current = {
+    phase: event ? "event" : "guess",
+    event, song,
+    titleAnswered: false, struck: [], bet: 0, guess: [], geheim: false, noChips: false,
+  };
+  try { await player.load(song.spotify_id); } catch (e) { toast("Player: " + e.message, "error"); }
+  await save();
+  renderGame();
+}
+
+// ---- event: Ereigniskarte zeigen ------------------------------------
+function viewEvent() {
+  const card = EVENT_CARDS.find((c) => c.id === cur().event);
+  return h("div", { class: "eventcard" },
+    h("div", { class: "icon-big" }, card.icon),
+    h("h2", {}, `Ereigniskarte: ${card.name}`),
+    h("p", {}, card.text),
+    card.timed ? h("p", { class: "muted" }, `Ihr habt ${game.settings.eventSeconds} Sekunden.`) : null,
+    h("button", { class: "primary big", onclick: () => {
+      cur().phase = card.timed ? "timed" : "guess";
+      save(); renderGame();
+    } }, "Los geht's"),
+  );
+}
+
+// ---- timed: Pantomime / Summen --------------------------------------
+function viewTimed() {
+  const c = cur();
+  const isPanto = c.event === "pantomime";
+  const timerEl = h("div", { class: "timer" }, game.settings.eventSeconds);
+  const startBtn = h("button", { class: "secondary big", onclick: () => {
+    startBtn.disabled = true;
+    startTimer(timerEl, game.settings.eventSeconds);
+  } }, "⏱ Zeit starten");
+  return h("div", {},
+    h("h2", {}, isPanto ? "🤹 Pantomime" : "🎶 Summen"),
+    isPanto
+      ? h("div", {},
+          h("p", {}, "Nur die darstellende Person schaut hin. Alle anderen: wegschauen!"),
+          h("button", { class: "big", onclick: () => showTitleOverlay(c.song) }, `👁 Titel ${game.settings.titleShowSeconds} s anzeigen`))
+      : h("div", {},
+          h("p", {}, "Kopfhörer einstecken (nur die summende Person hört). Dann oben ▶ drücken."),
+          h("p", { class: "hint" }, "Läuft der Ton noch über den Lautsprecher? Dann am Laptop die Audioausgabe auf die Kopfhörer stellen.")),
+    timerEl,
+    startBtn,
+    h("div", { class: "row", style: "justify-content:center;margin-top:16px" },
+      h("button", { class: "okb big", onclick: () => {
+        stopTimer(); stopPlayback();
+        c.phase = "guess"; c.noChips = true; c.titleAnswered = true;
+        save(); renderGame();
+      } }, "✓ Titel erraten"),
+      h("button", { class: "badb big", onclick: () => act(failTimed) }, "✗ Nicht geschafft")),
+  );
+}
+
+async function failTimed() {
+  stopTimer(); stopPlayback();
+  const c = cur();
+  const card = EVENT_CARDS.find((x) => x.id === c.event);
+  logHistory(`${game.teams[st().turnTeam].name}: ${card.name} nicht geschafft, keine Karte (Song kommt zurück in den Stapel)`);
+  nextTurn();
+}
+
+function showTitleOverlay(song) {
+  const o = $("titleOverlay");
+  let left = game.settings.titleShowSeconds;
+  const info = h("div", { class: "hint" }, `${left} s`);
+  o.replaceChildren(h("div", {}, h("div", { class: "t" }, song.title), h("div", { class: "a" }, song.artist), info));
+  o.hidden = false;
+  const iv = setInterval(() => { left--; info.textContent = `${left} s`; if (left <= 0) close(); }, 1000);
+  const close = () => { clearInterval(iv); o.hidden = true; };
+  o.onclick = close;
+}
+
+function startTimer(el, seconds) {
+  stopTimer();
+  let left = seconds;
+  el.textContent = left;
+  timerHandle = setInterval(() => {
+    left--;
+    el.textContent = Math.max(0, left);
+    el.classList.toggle("low", left <= 5);
+    if (left <= 0) { stopTimer(); beep(); el.textContent = "Zeit um!"; }
+  }, 1000);
+}
+function stopTimer() { if (timerHandle) clearInterval(timerHandle); timerHandle = null; }
+
+function beep() {
+  try {
+    const ctx = new AudioContext();
+    const o = ctx.createOscillator(); const g = ctx.createGain();
+    o.frequency.value = 660; o.connect(g); g.connect(ctx.destination);
+    g.gain.setValueAtTime(0.3, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.8);
+    o.start(); o.stop(ctx.currentTime + 0.8);
+  } catch { /* egal */ }
+}
+
+function stopPlayback() { player?.pause().catch(() => {}); }
+
+// ---- guess: hören, Titel, Chips, Tipp -------------------------------
+function viewGuess() {
+  const c = cur();
+  const s = game.settings;
+  const ts = st().teamsState[st().turnTeam];
+  const teamColor = TEAM_COLORS[opponentIdx()];
+  const isIntro = c.event === "intro";
+  const card = EVENT_CARDS.find((x) => x.id === c.event);
+
+  // Titel und Interpret
+  const titleBox = c.titleAnswered ? null : h("div", { class: "box" },
+    h("b", {}, isIntro ? `Intro: Nur die ersten ${s.introSeconds} Sekunden zählen!` : "Kennt ihr Titel und Interpret?"),
+    isIntro ? h("div", { style: "margin:8px 0" },
+      h("button", { class: "secondary", onclick: () => act(async () => {
+        await player.playFromStart();
+        setTimeout(() => player.pause().catch(() => {}), s.introSeconds * 1000 + 300);
+      }) }, `▶ Intro abspielen (${s.introSeconds} s)`)) : null,
+    h("div", { class: "row", style: "margin-top:8px" },
+      h("button", { class: "okb", onclick: () => {
+        const gain = isIntro ? 2 : 1;
+        ts.chips += gain; c.titleAnswered = true;
+        logHistory(`${game.teams[st().turnTeam].name}: Titel und Interpret gewusst, +${gain} Chip${gain > 1 ? "s" : ""}`);
+        save(); renderGame();
+      } }, `Beides richtig (+${isIntro ? 2 : 1} Chip${isIntro ? "s" : ""})`),
+      h("button", { onclick: () => { c.titleAnswered = true; save(); renderGame(); } }, "Nicht gewusst")),
+    h("p", { class: "hint" }, "Den richtigen Titel seht ihr erst bei der Auflösung. Im Zweifel nach der Auflösung über „Korrigieren“ anpassen."),
+  );
+
+  // Personen zum Zuordnen
+  const people = h("div", { class: "people", style: `--tc:${teamColor}` }, opponentIds().map((id) => {
+    const struck = c.struck.includes(id);
+    return h("button", {
+      class: `${c.guess.includes(id) ? "sel" : ""} ${struck ? "struck" : ""}`,
+      disabled: struck,
+      onclick: () => {
+        c.guess = c.guess.includes(id) ? c.guess.filter((x) => x !== id) : [...c.guess, id];
+        renderGame();
+      },
+    }, nameOf(id));
+  }));
+
+  const canStrike = !c.noChips && ts.chips >= 1 && strikeOption(opponentIds(), c.song.owners, c.struck, () => 0) !== null;
+  const maxBet = Math.min(s.maxBet, ts.chips);
+  if (c.bet > maxBet) c.bet = maxBet;
+
+  return h("div", {},
+    card && !card.timed ? h("p", {}, h("span", { class: "badge" }, `${card.icon} ${card.name}`), " ", card.text) : null,
+    card?.timed ? h("p", {}, h("span", { class: "badge ok" }, `${card.icon} ${card.name} geschafft`), " Jetzt zuordnen.") : null,
+    !card?.timed ? h("p", { class: "muted" }, "Oben ▶ drücken zum Abspielen.") : null,
+    titleBox,
+    h("h2", {}, "Wem gehört der Song?"),
+    h("p", { class: "hint" }, "Mehrere antippen, wenn ihr glaubt, dass der Song mehreren gehört. Stimmt das, gibt es eine Extrakarte, sonst keine."),
+    people,
+    c.noChips ? null : h("div", { class: "row", style: "justify-content:center" },
+      h("button", { disabled: !canStrike, onclick: () => {
+        const id = strikeOption(opponentIds(), c.song.owners, c.struck);
+        if (!id) return;
+        ts.chips -= 1; c.struck.push(id); c.guess = c.guess.filter((x) => x !== id);
+        logHistory(`${game.teams[st().turnTeam].name} streicht ${nameOf(id)} (−1 Chip)`);
+        save(); renderGame();
+      } }, "✂ Person streichen (−1 Chip)"),
+      h("span", { class: "stepper" }, "Wette:",
+        h("button", { class: "small", disabled: c.bet <= 0, onclick: () => { c.bet--; renderGame(); } }, "−"),
+        h("b", {}, c.bet),
+        h("button", { class: "small", disabled: c.bet >= maxBet, onclick: () => { c.bet++; renderGame(); } }, "+"),
+        h("span", { class: "muted" }, `Chips (max. ${maxBet})`))),
+    c.event === "geheim" ? h("label", { style: "text-align:center" },
+      h("input", { type: "checkbox", checked: c.geheim, onchange: (e) => (c.geheim = e.target.checked) }),
+      " Alle haben verdeckt dasselbe getippt") : null,
+    h("div", { style: "margin-top:16px" },
+      h("button", { class: "primary big", disabled: !c.guess.length, onclick: () => act(submitGuess) },
+        c.guess.length > 1 ? `Tipp abgeben: ${c.guess.map(nameOf).join(" + ")}` : "Tipp abgeben")),
+  );
+}
+
+async function submitGuess() {
+  const c = cur();
+  const gi = st().turnTeam, oi = opponentIdx();
+  const res = evaluateGuess({
+    owners: c.song.owners, guessIds: c.guess,
+    isJoker: c.song.jokerOwners.length > 0, isBluff: c.song.bluffOwners.length > 0,
+    bet: c.noChips ? 0 : c.bet, geheimUnanimous: c.event === "geheim" && c.geheim,
+  });
+  const g = st().teamsState[gi], o = st().teamsState[oi];
+  g.cards += res.cards;
+  g.chips = Math.max(0, g.chips + res.guessChips);
+  o.chips += res.otherChips;
+  c.result = res;
+  c.phase = "reveal";
+  st().playedNow.push(c.song.spotify_id);
+  logHistory(`${game.teams[gi].name} tippt ${c.guess.map(nameOf).join(" + ")} für „${c.song.title}“ (${c.song.owners.map(nameOf).join(" + ")}): ${res.correct ? "richtig" : "falsch"}, +${res.cards} Karte(n)`);
+  checkWinner();
+  // In der Datenbank für alle Besitzer als gespielt markieren …
+  await rpc("game_mark_played", { p_game_id: game.id, p_spotify_id: c.song.spotify_id, p_is_test: game.is_test });
+  // … und lokal ebenso, damit er in diesem Spiel nicht nochmal kommt.
+  for (const p of pool) for (const s of p.songs) if (s.spotify_id === c.song.spotify_id) s.played = true;
+  await save();
+  renderGame();
+}
+
+// ---- reveal: Auflösung ----------------------------------------------
+function viewReveal() {
+  const c = cur();
+  const r = c.result;
+  const song = c.song;
+  return h("div", {},
+    h("div", { class: `verdict ${r.correct ? "ok" : "bad"}` }, r.correct ? "✓ Richtig!" : "✗ Leider falsch"),
+    h("div", { class: "reveal" },
+      song.cover_url ? h("img", { src: song.cover_url, alt: "" }) : null,
+      h("div", { style: "text-align:left" },
+        h("h2", { style: "margin:0" }, song.title),
+        h("div", { class: "muted" }, song.artist),
+        h("p", {}, "Gehört: ", h("b", {}, song.owners.map(nameOf).join(" + "))),
+        song.jokerOwners.length ? h("span", { class: "badge joker" }, `😳 Peinlichkeits-Joker von ${song.jokerOwners.map(nameOf).join(", ")}`) : null,
+        song.bluffOwners.length ? h("span", { class: "badge bluff" }, `🎭 Bluff von ${song.bluffOwners.map(nameOf).join(", ")}`) : null,
+      )),
+    h("ul", { class: "lines" }, r.lines.map((l) => h("li", {}, l))),
+    st().winner != null
+      ? h("div", { class: "winner" }, `🏆 ${game.teams[st().winner].name} gewinnt!`)
+      : null,
+    h("button", { class: "primary big", onclick: () => act(async () => {
+      stopPlayback();
+      if (st().winner != null) { st().current = null; await save(); renderGame(); }
+      else nextTurn();
+    }) }, st().winner != null ? "Weiter" : "Nächster Zug ➜"),
+  );
+}
+
+function nextTurn() {
+  st().current = null;
+  st().turnTeam = 1 - st().turnTeam;
+  st().turnNo += 1;
+  save();
+  renderGame();
+}
+
+// ---- winner ---------------------------------------------------------
+function viewWinner() {
+  const w = st().winner;
+  return h("div", {},
+    h("div", { class: "winner" }, `🏆 ${game.teams[w].name} gewinnt!`),
+    h("p", {}, game.teams.map((t, i) => `${t.name}: ${st().teamsState[i].cards} Karten, ${st().teamsState[i].chips} Chips`).join(" · ")),
+    h("div", { class: "row", style: "justify-content:center" },
+      h("button", { class: "primary", onclick: () => act(async () => {
+        game.state.finished = true; await save(); renderSetup();
+      }) }, "Spiel abschließen"),
+      h("button", { onclick: () => {
+        // Falls eine Karte falsch gezählt wurde: über „Korrigieren“ anpassen und weiterspielen.
+        st().winner = null; save(); renderGame();
+      } }, "Doch weiterspielen")),
+  );
+}

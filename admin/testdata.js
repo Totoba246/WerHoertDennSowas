@@ -1,0 +1,41 @@
+// Testdaten für den Testmodus. Nur Suchbegriffe – die echten Songs
+// (Spotify-IDs) holt die Admin-Seite beim Klick über die Spotify-Suche.
+export const TEST_PLAYERS = [
+  { username: "test-alex", name: "Test-Alex" },
+  { username: "test-bea", name: "Test-Bea" },
+  { username: "test-cem", name: "Test-Cem" },
+  { username: "test-dana", name: "Test-Dana" },
+  { username: "test-eli", name: "Test-Eli" },
+  { username: "test-fritzi", name: "Test-Fritzi" },
+  { username: "test-gabo", name: "Test-Gabo" },
+];
+
+export const TEST_SONG_QUERIES = [
+  "Mr. Brightside The Killers", "Blinding Lights The Weeknd", "Bohemian Rhapsody Queen", "Rolling in the Deep Adele",
+  "Shape of You Ed Sheeran", "Uptown Funk Bruno Mars", "Smells Like Teen Spirit Nirvana", "Billie Jean Michael Jackson",
+  "Wonderwall Oasis", "Hey Ya OutKast", "Atemlos durch die Nacht Helene Fischer", "Major Tom Peter Schilling",
+  "99 Luftballons Nena", "Tage wie diese Die Toten Hosen", "Haus am See Peter Fox", "Auf uns Andreas Bourani",
+  "Ohne dich Münchener Freiheit", "Skandal im Sperrbezirk Spider Murphy Gang", "Ein Hoch auf uns Andreas Bourani", "Junge Die Ärzte",
+  "Bad Guy Billie Eilish", "Levitating Dua Lipa", "As It Was Harry Styles", "Flowers Miley Cyrus",
+  "Anti-Hero Taylor Swift", "drivers license Olivia Rodrigo", "Dance Monkey Tones and I", "Despacito Luis Fonsi",
+  "Gangnam Style PSY", "Macarena Los del Rio", "Barbie Girl Aqua", "Mambo No. 5 Lou Bega",
+  "Wannabe Spice Girls", "...Baby One More Time Britney Spears", "I Want It That Way Backstreet Boys", "Bye Bye Bye NSYNC",
+  "Crazy in Love Beyoncé", "Umbrella Rihanna", "Toxic Britney Spears", "Hips Don't Lie Shakira",
+  "Lose Yourself Eminem", "In da Club 50 Cent", "Hotline Bling Drake", "HUMBLE. Kendrick Lamar",
+  "Sicko Mode Travis Scott", "Old Town Road Lil Nas X", "Mockingbird Eminem", "Stan Eminem",
+  "Highway to Hell AC/DC", "Sweet Child O' Mine Guns N' Roses", "Livin' on a Prayer Bon Jovi", "Eye of the Tiger Survivor",
+  "Don't Stop Believin' Journey", "Africa Toto", "Take On Me a-ha", "Never Gonna Give You Up Rick Astley",
+  "Dancing Queen ABBA", "Mamma Mia ABBA", "I Will Survive Gloria Gaynor", "Stayin' Alive Bee Gees",
+  "September Earth, Wind & Fire", "Superstition Stevie Wonder", "Respect Aretha Franklin", "What a Wonderful World Louis Armstrong",
+  "Hallelujah Jeff Buckley", "Someone Like You Adele", "Fix You Coldplay", "Viva La Vida Coldplay",
+  "Somebody That I Used to Know Gotye", "Pumped Up Kicks Foster the People", "Seven Nation Army The White Stripes", "Do I Wanna Know Arctic Monkeys",
+  "Take Me to Church Hozier", "Riptide Vance Joy", "Ho Hey The Lumineers", "Counting Stars OneRepublic",
+  "Titanium David Guetta Sia", "Wake Me Up Avicii", "Levels Avicii", "Animals Martin Garrix",
+  "Sandstorm Darude", "Blue Da Ba Dee Eiffel 65", "What Is Love Haddaway", "Rhythm Is a Dancer Snap!",
+  "Last Christmas Wham!", "All I Want for Christmas Is You Mariah Carey", "Happy Pharrell Williams", "Get Lucky Daft Punk",
+  "Rasputin Boney M.", "Cotton Eye Joe Rednex", "Ice Ice Baby Vanilla Ice", "U Can't Touch This MC Hammer",
+  "Lemon Tree Fools Garden", "Zombie The Cranberries", "Creep Radiohead", "Torn Natalie Imbruglia",
+  "Kids MGMT", "Feel Good Inc. Gorillaz", "Clint Eastwood Gorillaz", "Paper Planes M.I.A.",
+  "Chandelier Sia", "Royals Lorde", "Shake It Off Taylor Swift", "Party in the U.S.A. Miley Cyrus",
+  "Call Me Maybe Carly Rae Jepsen", "Poker Face Lady Gaga",
+];
