@@ -1,5 +1,8 @@
 // =====================================================================
-//  Admin-Seite: Konten anlegen und verwalten, Testdaten erzeugen.
+//  Admin-Seite mit drei Bereichen (Menü oben, Adresse endet auf #…):
+//    #uebersicht  Dashboard: Spiel starten, laufende Spiele, Spielerstatus
+//    #konten      Konten anlegen, Passwörter, Listen ansehen
+//    #test        Testkonten und Testdaten
 // ---------------------------------------------------------------------
 //  Nur der Admin-Account kommt hier rein (die Datenbank prüft das bei
 //  jedem Aufruf zusätzlich, siehe _require_admin in schema.sql).
@@ -10,38 +13,52 @@
 // =====================================================================
 import { CONFIG } from "../assets/config.js";
 import {
-  rpc, h, toast, currentAccount, renderLogin, renderUserBar, randomPassword, searchSpotify,
+  rpc, h, fill, toast, currentAccount, renderLogin, renderUserBar, randomPassword, searchSpotify,
+  modal, confirmDialog, songListView,
 } from "../assets/api.js";
 import { TEST_PLAYERS, TEST_SONG_QUERIES } from "./testdata.js";
 
 const app = document.getElementById("app");
 const userbar = document.getElementById("userbar");
 const ANLEGEN_URL = new URL("../anlegen/", location.href).href;
+const SPIELEN_URL = new URL("../spielen/", location.href).href;
+const SECTIONS = ["uebersicht", "konten", "test"];
 
+let me = null;
 let accounts = [];
+let games = [];
+let revealed = new Set(); // Konten, deren Songs du in dieser Sitzung schon ansehen wolltest
 let lastInvite = null; // { name, username, password }
 let testLogText = "";  // Fortschritt/Ergebnis von „Testspieler erzeugen“
 
 start();
 
+window.addEventListener("hashchange", () => { if (me) { renderUserBar(userbar, me, () => start(), section()); render(); } });
+
+function section() {
+  const s = location.hash.slice(1);
+  return SECTIONS.includes(s) ? s : "uebersicht";
+}
+
 async function start() {
-  let me;
+  me = null;
   try { me = await currentAccount(); } catch (e) {
     app.replaceChildren(h("p", { class: "error" }, "Keine Verbindung zur Datenbank: " + e.message));
     return;
   }
   if (!me || me.role !== "admin") {
-    userbar.replaceChildren();
+    me = null;
+    renderUserBar(userbar, null);
     renderLogin(app, { title: "Admin-Login", requireAdmin: true, onLogin: () => start() });
     return;
   }
-  renderUserBar(userbar, me, () => start());
+  renderUserBar(userbar, me, () => start(), section());
   await reload();
 }
 
 async function reload() {
   try {
-    accounts = await rpc("admin_list_accounts");
+    [accounts, games] = await Promise.all([rpc("admin_list_accounts"), rpc("game_list")]);
     render();
   } catch (e) {
     toast(e.message, "error");
@@ -70,27 +87,117 @@ function slugify(name) {
 
 // ---------------------------------------------------------------------
 function render() {
-  const players = accounts.filter((a) => a.role === "player" && !a.is_test);
-  const tests = accounts.filter((a) => a.role === "player" && a.is_test);
-  const admins = accounts.filter((a) => a.role === "admin");
+  const views = { uebersicht: viewOverview, konten: viewAccounts, test: viewTest };
+  fill(app, ...views[section()]());
+}
 
-  app.replaceChildren(
+const realPlayers = () => accounts.filter((a) => a.role === "player" && !a.is_test);
+const testPlayers = () => accounts.filter((a) => a.role === "player" && a.is_test);
+const unplayedOf = (a) => a.song_count - a.played_count;
+
+// ---- Übersicht ------------------------------------------------------
+function viewOverview() {
+  const players = realPlayers();
+  const ready = players.filter((a) => unplayedOf(a) >= CONFIG.MIN_SONGS).length;
+  const running = games.filter((g) => g.status === "running");
+  return [
+    h("div", { class: "pagehead" }, h("h1", {}, `Hallo ${me.display_name}!`),
+      h("button", { class: "ghost small", onclick: () => act(reload) }, "↻ Aktualisieren")),
+    h("div", { class: "actions" },
+      h("a", { class: "action main", href: SPIELEN_URL }, h("div", { class: "big" }, "🎲"), h("b", {}, "Neues Spiel starten"),
+        h("small", {}, "Teams einteilen, Regeln einstellen, los geht's.")),
+      h("a", { class: "action", href: `${SPIELEN_URL}?test=1` }, h("div", { class: "big" }, "🧪"), h("b", {}, "Testspiel"),
+        h("small", {}, "Mit den Testkonten alles allein ausprobieren.")),
+      h("a", { class: "action", href: "#konten" }, h("div", { class: "big" }, "➕"), h("b", {}, "Person einladen"),
+        h("small", {}, "Konto anlegen und Zugangsdaten verschicken.")),
+    ),
+    h("div", { class: "tiles" },
+      tile(`${ready} / ${players.length}`, `Personen spielbereit (mind. ${CONFIG.MIN_SONGS} ungespielte Songs)`),
+      tile(players.reduce((n, a) => n + a.song_count, 0), "Songs in allen Listen"),
+      tile(running.length, running.length === 1 ? "laufendes Spiel" : "laufende Spiele"),
+    ),
+    running.length ? h("div", { class: "card" },
+      h("h2", {}, "Laufende Spiele"),
+      h("table", {}, h("tbody", {}, running.map((g) => h("tr", {},
+        h("td", {}, new Date(g.updated_at).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })),
+        h("td", {}, g.is_test ? h("span", { class: "badge test" }, "Test") : ""),
+        h("td", {}, (g.teams || []).map((t, i) => `${t.name}: ${g.score?.[i]?.cards ?? 0} Karten`).join(" · ")),
+        h("td", { style: "text-align:right" }, h("a", { href: `${SPIELEN_URL}?spiel=${g.id}` }, h("button", { class: "secondary small" }, "Fortsetzen")))))))) : null,
+    h("div", { class: "card" },
+      h("h2", {}, "Wer ist bereit?"),
+      h("p", { class: "hint" }, "Hier siehst du nur Zahlen. Klick auf eine Person, um (nach Rückfrage) ihre Songs zu sehen."),
+      players.length
+        ? h("div", { class: "playerstatus" }, players.map((a) => {
+            const u = unplayedOf(a), ok = u >= CONFIG.MIN_SONGS;
+            return h("div", { class: "pstat", onclick: () => showSongs(a) },
+              h("div", { class: "row" }, h("b", {}, a.display_name), h("span", { class: `badge ${ok ? "ok" : ""}` }, ok ? "bereit" : `${u}/${CONFIG.MIN_SONGS}`)),
+              h("div", { class: `progress ${ok ? "done" : ""}` }, h("div", { style: `width:${Math.min(100, (u / CONFIG.MIN_SONGS) * 100)}%` })),
+              h("div", { class: "hint" }, `${a.joker_count ? "Joker ✓" : "Joker fehlt"} · Bluffs ${a.bluff_count}/2 · zuletzt da: ${fmtDate(a.last_login)}`));
+          }))
+        : h("p", { class: "empty" }, "Noch niemand eingeladen. ", h("a", { href: "#konten" }, "Jetzt Konten anlegen")),
+    ),
+  ];
+}
+
+function tile(num, label) {
+  return h("div", { class: "tile" }, h("div", { class: "num" }, num), h("div", { class: "lbl" }, label));
+}
+
+const fmtDate = (d) => (d ? new Date(d).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "nie");
+
+// ---- Konten ---------------------------------------------------------
+function viewAccounts() {
+  const admins = accounts.filter((a) => a.role === "admin");
+  return [
+    h("div", { class: "pagehead" }, h("h1", {}, "Konten")),
     h("div", { class: "grid2" }, createCard(), inviteCard()),
     h("div", { class: "card" },
-      h("h2", {}, `Spielerinnen und Spieler (${players.length})`),
-      accountTable(players),
+      h("h2", {}, `Spielerinnen und Spieler (${realPlayers().length})`),
+      accountTable(realPlayers()),
+    ),
+    h("div", { class: "card" }, h("h2", {}, "Admin"), accountTable(admins)),
+  ];
+}
+
+// ---- Testmodus -------------------------------------------------------
+function viewTest() {
+  const tests = testPlayers();
+  return [
+    h("div", { class: "pagehead" }, h("h1", {}, "Testmodus")),
+    h("div", { class: "card" },
+      h("p", {}, "Testkonten tauchen nur in Testspielen auf. Echte Listen bleiben unberührt, und die „gespielt“-Markierungen der Testkonten lassen sich jederzeit zurücksetzen."),
+      h("div", { class: "row" },
+        h("a", { href: `${SPIELEN_URL}?test=1` }, h("button", { class: "primary" }, "🧪 Testspiel starten")),
+        h("span", { class: "muted" }, "Zum Testen der Anlegen-Seite: unter Konten ein Konto mit Haken „Testkonto“ anlegen und in einem privaten Fenster einloggen.")),
     ),
     h("div", { class: "card" },
       h("h2", {}, `Testkonten (${tests.length})`),
-      h("p", { class: "muted" }, "Testkonten tauchen nur in Testspielen auf. Ihre „gespielt“-Markierungen lassen sich jederzeit zurücksetzen."),
       accountTable(tests),
       testDataTools(tests),
     ),
-    h("div", { class: "card" },
-      h("h2", {}, "Admin"),
-      accountTable(admins),
-    ),
-  );
+  ];
+}
+
+// Songs einer Person zeigen – bei echten Mitspielern erst nach Rückfrage,
+// weil du ja selbst mitspielst.
+async function showSongs(a) {
+  if (!a.is_test && !revealed.has(a.id)) {
+    const ok = await confirmDialog(`Songs von ${a.display_name} ansehen?`,
+      "Du spielst selbst mit. Wenn du die Liste siehst, weißt du, welche Songs von dieser Person sind – inklusive Joker und Bluffs. Willst du das wirklich?",
+      { ok: "Ja, anzeigen", cancel: "Lieber nicht" });
+    if (!ok) return;
+    revealed.add(a.id);
+  }
+  try {
+    const songs = await rpc("my_songs", { p_account_id: a.id });
+    const unplayed = songs.filter((s) => !s.played).length;
+    modal(`Songs von ${a.display_name}`, h("div", {},
+      h("p", { class: "hint" }, `${songs.length} Songs, davon ${unplayed} ungespielt.`),
+      songListView(songs),
+      h("div", { class: "row", style: "margin-top:12px" },
+        h("a", { href: `${ANLEGEN_URL}?konto=${a.id}` }, h("button", { class: "small" }, "✏️ Liste bearbeiten")))),
+    { wide: true });
+  } catch (e) { toast(e.message, "error"); }
 }
 
 function createCard() {
@@ -150,7 +257,7 @@ function accountTable(list) {
     h("tbody", {}, list.map((a) => {
       const unplayed = a.song_count - a.played_count;
       return h("tr", {},
-        h("td", {}, h("b", {}, a.display_name)),
+        h("td", {}, a.role === "player" ? h("button", { class: "linkbtn", title: "Songs ansehen", onclick: () => showSongs(a) }, a.display_name) : h("b", {}, a.display_name)),
         h("td", {}, a.username),
         h("td", {}, a.song_count),
         h("td", {}, a.role === "admin" ? "" : h("span", { class: `badge ${unplayed >= CONFIG.MIN_SONGS ? "ok" : ""}` }, unplayed)),
@@ -158,7 +265,7 @@ function accountTable(list) {
         h("td", {}, a.bluff_count || ""),
         h("td", {}, fmt(a.last_login)),
         h("td", { style: "white-space:nowrap" },
-          a.role === "player" ? h("a", { href: `${ANLEGEN_URL}?konto=${a.id}` }, h("button", { class: "small" }, "Liste")) : null, " ",
+          a.role === "player" ? h("button", { class: "small", onclick: () => showSongs(a) }, "👁 Songs") : null, " ",
           h("button", { class: "small", onclick: () => resetPassword(a) }, "Passwort neu"), " ",
           a.role === "player" && a.played_count ? h("button", { class: "small", onclick: () => resetPlayed(a) }, "Gespielt zurücksetzen") : null, " ",
           a.role === "player" ? h("button", { class: "small badb", onclick: () => deleteAccount(a) }, "Löschen") : null,
@@ -168,19 +275,19 @@ function accountTable(list) {
   ));
 }
 
-function resetPassword(a) {
+async function resetPassword(a) {
   const pw = randomPassword();
-  if (!window.confirm(`Neues Passwort für ${a.display_name} setzen? Das alte gilt dann nicht mehr.`)) return;
+  if (!(await confirmDialog("Neues Passwort?", `Neues Passwort für ${a.display_name} setzen? Das alte gilt dann nicht mehr.`, { ok: "Neues Passwort" }))) return;
   act(async () => {
     await rpc("admin_reset_password", { p_account_id: a.id, p_password: pw });
     lastInvite = { name: a.display_name, username: a.username, password: pw };
-    render();
+    if (section() !== "konten") location.hash = "konten"; else render();
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
 }
 
-function resetPlayed(a) {
-  if (!window.confirm(`Bei ${a.display_name} alle Songs wieder auf „ungespielt“ setzen?`)) return;
+async function resetPlayed(a) {
+  if (!(await confirmDialog("Zurücksetzen?", `Bei ${a.display_name} alle Songs wieder auf „ungespielt“ setzen?`, { ok: "Zurücksetzen" }))) return;
   act(async () => {
     const n = await rpc("admin_reset_played", { p_account_id: a.id });
     toast(`${n} Songs zurückgesetzt`);
@@ -188,8 +295,8 @@ function resetPlayed(a) {
   });
 }
 
-function deleteAccount(a) {
-  if (!window.confirm(`Konto ${a.display_name} mit allen Songs endgültig löschen?`)) return;
+async function deleteAccount(a) {
+  if (!(await confirmDialog("Konto löschen?", `Konto ${a.display_name} mit allen Songs endgültig löschen?`, { ok: "Löschen", danger: true }))) return;
   act(async () => {
     await rpc("admin_delete_account", { p_account_id: a.id });
     toast("Gelöscht");
@@ -210,12 +317,12 @@ function testDataTools(tests) {
     h("div", { class: "row" },
       h("button", { class: "secondary", onclick: (e) => act(() => createTestData(e.target, log)) },
         `Testspieler erzeugen (${TEST_PLAYERS.length} Personen mit Songs)`),
-      h("button", { onclick: () => {
-        if (!window.confirm("Bei allen Testkonten „gespielt“ zurücksetzen?")) return;
+      h("button", { onclick: async () => {
+        if (!(await confirmDialog("Zurücksetzen?", "Bei allen Testkonten „gespielt“ zurücksetzen?", { ok: "Zurücksetzen" }))) return;
         act(async () => { const n = await rpc("admin_reset_played", { p_account_id: null }); toast(`${n} Songs zurückgesetzt`); await reload(); });
       } }, "Gespielt bei allen Testkonten zurücksetzen"),
-      tests.length ? h("button", { class: "badb", onclick: () => {
-        if (!window.confirm(`Alle ${tests.length} Testkonten löschen?`)) return;
+      tests.length ? h("button", { class: "badb", onclick: async () => {
+        if (!(await confirmDialog("Testkonten löschen?", `Alle ${tests.length} Testkonten löschen?`, { ok: "Löschen", danger: true }))) return;
         act(async () => {
           for (const t of tests) await rpc("admin_delete_account", { p_account_id: t.id });
           toast("Testkonten gelöscht");

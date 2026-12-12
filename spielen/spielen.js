@@ -17,7 +17,7 @@
 //  Die eigentlichen Regeln (wer bekommt was) stehen in logic.js.
 // =====================================================================
 import {
-  rpc, h, fill, toast, currentAccount, renderLogin, renderUserBar,
+  rpc, h, fill, toast, currentAccount, renderLogin, renderUserBar, confirmDialog,
 } from "../assets/api.js";
 import {
   EVENT_CARDS, mergeSettings, drawEvent, pickSong, strikeOption, evaluateGuess,
@@ -51,11 +51,17 @@ async function start() {
     return;
   }
   if (!me || me.role !== "admin") {
-    userbar.replaceChildren();
+    renderUserBar(userbar, null);
     renderLogin(app, { title: "Spielleitung: Admin-Login", requireAdmin: true, onLogin: () => start() });
     return;
   }
-  renderUserBar(userbar, me, () => start());
+  renderUserBar(userbar, me, () => start(), "spielen");
+  // Vom Admin-Dashboard: ?test=1 (Testspiel) oder ?spiel=<id> (fortsetzen)
+  const params = new URLSearchParams(location.search);
+  if (params.has("test")) setup.isTest = true;
+  const resumeId = params.get("spiel");
+  if (params.has("test") || resumeId) history.replaceState(null, "", location.pathname);
+  if (resumeId) return act(() => resumeGame(resumeId));
   renderSetup();
 }
 
@@ -158,8 +164,8 @@ async function renderSetup() {
         h("td", {}, (g.teams || []).map((t, i) => `${t.name}: ${g.score?.[i]?.cards ?? 0}`).join(" · ")),
         h("td", { style: "text-align:right" },
           h("button", { class: "secondary small", onclick: () => act(() => resumeGame(g.id)) }, "Fortsetzen"), " ",
-          h("button", { class: "small badb", onclick: () => {
-            if (!window.confirm("Dieses Spiel löschen? Gespielte Songs bleiben gespielt.")) return;
+          h("button", { class: "small badb", onclick: async () => {
+            if (!(await confirmDialog("Spiel löschen?", "Dieses Spiel löschen? Gespielte Songs bleiben gespielt.", { ok: "Löschen", danger: true }))) return;
             act(async () => { await rpc("game_delete", { p_game_id: g.id }); renderSetup(); });
           } }, "Löschen")),
       ))))) : null,
@@ -340,8 +346,8 @@ function viewIdle() {
     h("button", { class: "primary big", onclick: () => act(drawTurn) }, "🎲 Song ziehen"),
     h("div", { style: "margin-top:24px" },
       h("button", { class: "ghost small", onclick: () => { stopPlayback(); renderSetup(); } }, "Zur Übersicht (Spiel bleibt gespeichert)"), " ",
-      h("button", { class: "ghost small", onclick: () => {
-        if (!window.confirm("Spiel jetzt beenden?")) return;
+      h("button", { class: "ghost small", onclick: async () => {
+        if (!(await confirmDialog("Spiel beenden?", "Das Spiel wird abgeschlossen und kann nicht fortgesetzt werden.", { ok: "Beenden", danger: true }))) return;
         game.state.finished = true; act(async () => { await save(); renderSetup(); });
       } }, "Spiel beenden")),
   );

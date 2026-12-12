@@ -56,22 +56,21 @@ Vorhandene Konten und Listen bleiben dabei erhalten.
 
 1. Öffne <https://totoba246.github.io/WerHoertDennSowas/admin/> und logge dich
    mit dem Admin-Account ein.
-2. Unten bei **Testkonten** auf **Testspieler erzeugen** klicken. Das legt 7
+2. Im Menü auf **🧪 Testmodus** und dort **Testspieler erzeugen** klicken. Das legt 7
    Testpersonen an und füllt ihre Listen mit bekannten Songs (dauert ca. eine
    Minute, weil jeder Song bei Spotify gesucht wird). Klappt das, funktioniert
    auch die Spotify-Suche.
 3. Leg dir zusätzlich ein **Testkonto** zum Ausprobieren der Anlegen-Seite an:
-   oben bei „Neues Konto“ einen Namen eingeben, **Testkonto** anhaken,
+   Menü **👥 Konten** → „Neues Konto“: einen Namen eingeben, **Testkonto** anhaken,
    **Konto anlegen**. Rechts erscheint der Einladungstext mit Passwort.
 4. Öffne die Anlegen-Seite in einem **privaten Fenster** (damit du als Admin
    eingeloggt bleibst) und logge dich mit dem Testkonto ein. Suchen,
    reinhören, Songs hinzufügen, Joker und Bluff setzen.
-5. Öffne <https://totoba246.github.io/WerHoertDennSowas/spielen/>, wähle
-   **Testspiel**, verteile die Testpersonen auf zwei Teams (anklicken:
+5. Menü **🏠 Übersicht** → **Testspiel**, verteile die Testpersonen auf zwei Teams (anklicken:
    Team 1 → Team 2 → nicht dabei) und starte. Spiel ein paar Züge durch.
    Tipp: Unter „Regeln für dieses Spiel“ die Ereigniskarte auf 100 % stellen,
    um alle Karten schnell zu sehen.
-6. Danach auf der Admin-Seite **Gespielt bei allen Testkonten zurücksetzen**,
+6. Danach unter **🧪 Testmodus** **Gespielt bei allen Testkonten zurücksetzen**,
    dann ist alles wieder wie neu. Laufende Testspiele kannst du auf der
    Spielen-Seite löschen.
 
@@ -82,15 +81,17 @@ Admin-Account einloggen → ganz unten **Passwort ändern**.
 
 ## 6. Spieler einladen
 
-1. Admin-Seite → **Neues Konto**: Name eingeben (der Benutzername wird
+1. Menü **👥 Konten** → **Neues Konto**: Name eingeben (der Benutzername wird
    automatisch vorgeschlagen), Passwort ist schon gewürfelt.
 2. **Konto anlegen** → rechts steht ein fertiger Text mit Link,
    Benutzername und Passwort → **Text kopieren** und per WhatsApp o. Ä.
    verschicken.
 3. Leg auch für dich selbst ein normales Spielerkonto an (nicht den
    Admin-Account nehmen – der Admin spielt nicht mit).
-4. In der Tabelle siehst du, wer schon wie viele Songs hat
-   (grün = mindestens 15 ungespielte) und ob Joker/Bluffs gesetzt sind.
+4. Auf der **🏠 Übersicht** siehst du unter „Wer ist bereit?“, wer schon wie
+   viele Songs hat und ob Joker/Bluffs gesetzt sind – nur Zahlen, keine Titel.
+   Ein Klick auf eine Person zeigt nach einer Sicherheitsabfrage ihre Songs
+   (für Monitoring; du spielst ja selbst mit).
 5. Passwort vergessen? **Passwort neu** → neuer Einladungstext.
 
 Die Spieler können sich jederzeit wieder einloggen und sehen immer ihre
@@ -98,8 +99,8 @@ aktuelle Liste. Doppelte Songs in der eigenen Liste verhindert die Seite.
 
 ## 7. Spieleabend
 
-1. Laptop an den Bluetooth-Lautsprecher, Spielen-Seite öffnen, als Admin
-   einloggen.
+1. Laptop an den Bluetooth-Lautsprecher, als Admin einloggen, auf der
+   Übersicht **Neues Spiel starten**.
 2. **Ganze Songs statt 30 Sekunden:** Im selben Browser vorher
    <https://open.spotify.com> öffnen und mit deinem Premium-Konto einloggen.
    Der Spotify-Player in der Seite spielt dann ganze Songs.
@@ -108,8 +109,8 @@ aktuelle Liste. Doppelte Songs in der eigenen Liste verhindert die Seite.
    Titel/Interpret abfragen → evtl. Person streichen oder wetten →
    Personen antippen → **Tipp abgeben** → Auflösung → **Nächster Zug**.
 5. Falsch geklickt? Bei jedem Team gibt es **Korrigieren** (Karten/Chips ±1).
-6. Seite neu geladen oder Laptop zugeklappt? Auf der Spielen-Seite unter
-   **Laufende Spiele** → **Fortsetzen**. Der Stand wird nach jedem Schritt
+6. Seite neu geladen oder Laptop zugeklappt? Auf der Übersicht (oder unter
+   🎲 Spielen) bei **Laufende Spiele** → **Fortsetzen**. Der Stand wird nach jedem Schritt
    gespeichert.
 
 Gespielte Songs werden dauerhaft gespeichert und kommen in späteren Spielen

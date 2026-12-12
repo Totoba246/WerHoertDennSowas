@@ -7,23 +7,26 @@
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
+<nav id="userbar"></nav>
 <main>
-  <h1>🎧 <span class="logo">Wer hört denn sowas?</span></h1>
+  <div class="pagehead"><h1>Willkommen!</h1></div>
   <p class="lead">Das Partyspiel, bei dem ihr erratet, wem aus dem anderen Team ein Song gehört.</p>
-
-  <div class="card">
-    <h2>Deine Songliste</h2>
-    <p class="muted">Mit dem Benutzernamen und Passwort, die du bekommen hast, legst du hier deine Songs an.</p>
-    <a href="anlegen/"><button class="primary big">Zur Songliste</button></a>
-  </div>
-
-  <div class="card">
-    <h2>Spielleitung</h2>
-    <div class="row">
-      <a href="spielen/"><button class="secondary">Spiel starten</button></a>
-      <a href="admin/"><button>Konten verwalten</button></a>
-    </div>
+  <div class="actions">
+    <a class="action main" href="anlegen/"><div class="big">🎵</div><b>Meine Songliste</b>
+      <small>Mit Benutzername und Passwort einloggen und Songs aussuchen.</small></a>
+    <a class="action" href="admin/"><div class="big">🛠️</div><b>Spielleitung</b>
+      <small>Konten verwalten und Spiele starten.</small></a>
   </div>
 </main>
+<script type="module">
+  // Wer schon eingeloggt ist, landet direkt auf seiner Seite.
+  import { currentAccount, renderUserBar } from "./assets/api.js";
+  const nav = document.getElementById("userbar");
+  renderUserBar(nav, null);
+  currentAccount().then((acc) => {
+    if (acc?.role === "admin") location.replace("admin/");
+    else if (acc) location.replace("anlegen/");
+  }).catch(() => {});
+</script>
 </body>
 </html>

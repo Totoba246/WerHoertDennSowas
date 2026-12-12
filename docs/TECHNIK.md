@@ -34,10 +34,10 @@ Browser (GitHub Pages)                    Supabase
 | --- | --- |
 | `index.html` | Startseite mit Links |
 | `assets/config.js` | Supabase-URL, Publishable key, Mindestzahl Songs, optional Spotify Client ID |
-| `assets/api.js` | Gemeinsamer Code: `rpc()` für Datenbank-Aufrufe, Login, Suche, kleine UI-Helfer |
+| `assets/api.js` | Gemeinsamer Code: `rpc()` für Datenbank-Aufrufe, Login, Suche, Menüleiste, Dialoge |
 | `assets/style.css` | Aussehen aller Seiten |
 | `anlegen/anlegen.js` | Songliste: suchen, reinhören, hinzufügen, Joker/Bluff, Passwort ändern |
-| `admin/admin.js` | Konten anlegen, Passwörter zurücksetzen, Testdaten |
+| `admin/admin.js` | Admin-Bereich: Übersicht (#uebersicht), Konten (#konten), Testmodus (#test) |
 | `admin/testdata.js` | Namen der Testspieler und Suchbegriffe für Testsongs |
 | `spielen/spielen.js` | Ablauf am Spieleabend (Bildschirme, Knöpfe, Speichern) |
 | `spielen/logic.js` | **Die Spielregeln** als reine Funktionen (wer bekommt was) |

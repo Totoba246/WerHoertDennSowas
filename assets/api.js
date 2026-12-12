@@ -183,12 +183,76 @@ export function renderLogin(root, { title, onLogin, requireAdmin = false }) {
   user.focus();
 }
 
-// Kopfzeile mit Name und Logout.
-export function renderUserBar(el, account, onLogout) {
+// ---- Menüleiste -------------------------------------------------------
+// Links relativ zu dieser Datei, damit es unter /WerHoertDennSowas/ klappt.
+const link = (path) => new URL(`../${path}`, import.meta.url).href;
+
+// Zeigt oben die Menüleiste. account = null → nur Logo.
+// active: "uebersicht" | "konten" | "test" | "spielen" | "liste"
+export function renderUserBar(el, account, onLogout, active = "") {
+  el.className = "topnav";
+  const items = !account ? []
+    : account.role === "admin"
+      ? [["uebersicht", "🏠 Übersicht", "admin/#uebersicht"], ["spielen", "🎲 Spielen", "spielen/"],
+         ["konten", "👥 Konten", "admin/#konten"], ["test", "🧪 Testmodus", "admin/#test"]]
+      : [["liste", "🎵 Meine Liste", "anlegen/"]];
+  const menu = h("div", { class: "navlinks" }, items.map(([key, label, path]) =>
+    h("a", { href: link(path), class: key === active ? "active" : "" }, label)));
+  const burger = h("button", { class: "burger", "aria-label": "Menü", onclick: () => el.classList.toggle("open") }, "☰");
   el.replaceChildren(
-    h("span", {}, `Eingeloggt als `, h("b", {}, account.display_name),
+    h("a", { class: "brand", href: link(account?.role === "admin" ? "admin/" : account ? "anlegen/" : "") }, "🎧 ", h("span", { class: "logo" }, "Wer hört denn sowas?")),
+    items.length ? burger : null,
+    menu,
+    account ? h("div", { class: "navuser" },
+      h("span", {}, account.display_name),
       account.is_test ? h("span", { class: "badge test" }, "Test") : null,
-      account.role === "admin" ? h("span", { class: "badge admin" }, "Admin") : null),
-    h("button", { class: "ghost small", onclick: async () => { await logout(); onLogout(); } }, "Abmelden"),
+      account.role === "admin" ? h("span", { class: "badge admin" }, "Admin") : null,
+      h("button", { class: "ghost small", onclick: async () => { await logout(); onLogout(); } }, "Abmelden")) : null,
   );
+  // Klick auf einen Link im Menü schließt das Handy-Menü.
+  menu.addEventListener("click", () => el.classList.remove("open"));
+}
+
+// ---- Dialoge (statt der grauen Browser-Popups) -----------------------
+// Öffnet ein Fenster. content: Element(e). Gibt close() zurück.
+export function modal(title, content, { wide = false } = {}) {
+  const dlg = h("dialog", { class: `modal ${wide ? "wide" : ""}` });
+  const close = () => { dlg.close(); dlg.remove(); };
+  dlg.append(
+    h("div", { class: "modalhead" }, h("h2", {}, title), h("button", { class: "ghost", "aria-label": "Schließen", onclick: close }, "✕")),
+    h("div", { class: "modalbody" }, content),
+  );
+  dlg.addEventListener("cancel", (e) => { e.preventDefault(); close(); });
+  document.body.append(dlg);
+  dlg.showModal();
+  close.dialog = dlg;
+  return close;
+}
+
+// Ja/Nein-Abfrage. Gibt true zurück, wenn bestätigt.
+export function confirmDialog(title, text, { ok = "Ja", cancel = "Abbrechen", danger = false } = {}) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (v) => { if (done) return; done = true; close(); resolve(v); };
+    const close = modal(title, h("div", {},
+      h("p", {}, text),
+      h("div", { class: "row", style: "justify-content:flex-end;margin-top:16px" },
+        h("button", { class: "ghost", onclick: () => finish(false) }, cancel),
+        h("button", { class: danger ? "badb" : "primary", "data-ok": "1", onclick: () => finish(true) }, ok))));
+    // Schließen über ✕ oder Esc zählt als „Abbrechen“.
+    close.dialog.addEventListener("close", () => finish(false));
+  });
+}
+
+// Songliste als Liste (für Admin-Ansicht und Spielen-Seite).
+export function songListView(songs) {
+  if (!songs.length) return h("p", { class: "empty" }, "Noch keine Songs.");
+  return h("ul", { class: "songs" }, songs.map((s) => h("li", { class: s.played ? "played" : "" },
+    s.cover_url ? h("img", { class: "cover", src: s.cover_url, alt: "" }) : h("div", { class: "cover" }),
+    h("div", { class: "meta" },
+      h("b", {}, s.title,
+        s.is_joker ? h("span", { class: "badge joker" }, "Joker") : null,
+        s.is_bluff ? h("span", { class: "badge bluff" }, "Bluff") : null,
+        s.played ? h("span", { class: "badge played" }, "schon gespielt") : null),
+      h("small", {}, s.artist + (s.album ? " · " + s.album : ""))))));
 }

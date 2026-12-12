@@ -11,7 +11,7 @@
 html { color-scheme: dark; }
 body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   background: var(--bg); color: var(--text); line-height: 1.45; }
-main { max-width: 760px; margin: 0 auto; padding: 16px 16px 120px; }
+main { max-width: 760px; margin: 0 auto; padding: 8px 16px 120px; }
 main.wide { max-width: 1100px; }
 h1 { font-size: 1.6rem; margin: 8px 0 4px; }
 h1 .logo { background: linear-gradient(90deg, var(--accent), var(--accent2));
@@ -86,3 +86,54 @@ th { color: var(--muted); font-weight: 500; }
   padding: 8px 12px; margin-bottom: 12px; font-size: .9rem; }
 details summary { cursor: pointer; color: var(--muted); }
 code { background: var(--card2); padding: 1px 5px; border-radius: 4px; }
+
+/* ---- Menüleiste ---- */
+.topnav { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+  padding: 10px max(16px, calc((100vw - 1100px) / 2)); background: #0f0d15ee; backdrop-filter: blur(8px);
+  border-bottom: 1px solid #2f2a3c; }
+.topnav .brand { font-weight: 800; font-size: 1.1rem; text-decoration: none; color: var(--text); white-space: nowrap; }
+.topnav .brand .logo { background: linear-gradient(90deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+.topnav .navlinks { display: flex; gap: 4px; flex: 1; }
+.topnav .navlinks a { color: var(--muted); text-decoration: none; padding: 8px 12px; border-radius: 10px; white-space: nowrap; }
+.topnav .navlinks a:hover { background: var(--card); color: var(--text); }
+.topnav .navlinks a.active { background: var(--card2); color: var(--text); font-weight: 600; }
+.topnav .navuser { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: .9rem; margin-left: auto; }
+.topnav .burger { display: none; margin-left: auto; font-size: 1.2rem; }
+@media (max-width: 760px) {
+  .topnav .burger { display: block; }
+  .topnav .navlinks, .topnav .navuser { display: none; width: 100%; }
+  .topnav.open .navlinks { display: flex; flex-direction: column; }
+  .topnav.open .navuser { display: flex; margin-left: 0; }
+}
+.pagehead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 18px 0 14px; }
+.pagehead h1 { margin: 0; }
+
+/* ---- Dialoge ---- */
+dialog.modal { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 18px;
+  padding: 0; width: min(520px, calc(100vw - 24px)); max-height: 85vh; }
+dialog.modal.wide { width: min(760px, calc(100vw - 24px)); }
+dialog.modal::backdrop { background: #000b; backdrop-filter: blur(2px); }
+.modalhead { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px 0; }
+.modalhead h2 { margin: 0; }
+.modalbody { padding: 8px 18px 18px; overflow-y: auto; max-height: calc(85vh - 60px); }
+
+/* ---- Kacheln im Dashboard ---- */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 16px; }
+.tile { background: var(--card); border-radius: var(--radius); padding: 16px; }
+.tile .num { font-size: 2.2rem; font-weight: 800; line-height: 1.1; }
+.tile .lbl { color: var(--muted); font-size: .9rem; }
+.actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 16px; }
+.action { display: block; text-decoration: none; color: var(--text); border-radius: var(--radius); padding: 18px;
+  background: var(--card); border: 1px solid var(--line); transition: transform .1s, border-color .1s; cursor: pointer; }
+.action:hover { transform: translateY(-2px); border-color: var(--accent2); }
+.action .big { font-size: 1.8rem; }
+.action b { display: block; font-size: 1.1rem; margin-top: 6px; }
+.action small { color: var(--muted); }
+.action.main { background: linear-gradient(135deg, #ff4f8b33, #7c5cff33); border-color: var(--accent); }
+.playerstatus { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.pstat { background: var(--card2); border-radius: 12px; padding: 10px 12px; cursor: pointer; border: 1px solid transparent; }
+.pstat:hover { border-color: var(--accent2); }
+.pstat .row { justify-content: space-between; }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--text); font-weight: 600; cursor: pointer; text-align: left; }
+.linkbtn:hover { color: var(--accent2); text-decoration: underline; }

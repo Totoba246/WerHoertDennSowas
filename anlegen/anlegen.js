@@ -15,7 +15,7 @@
 // =====================================================================
 import { CONFIG } from "../assets/config.js";
 import {
-  rpc, h, fill, toast, currentAccount, renderLogin, renderUserBar, searchSpotify, applePreview,
+  rpc, h, fill, toast, currentAccount, renderLogin, renderUserBar, searchSpotify, applePreview, confirmDialog,
 } from "../assets/api.js";
 
 const app = document.getElementById("app");
@@ -41,11 +41,11 @@ async function start() {
     return;
   }
   if (!me) {
-    userbar.replaceChildren();
+    renderUserBar(userbar, null);
     renderLogin(app, { title: "Einloggen für deine Songliste", onLogin: () => start() });
     return;
   }
-  renderUserBar(userbar, me, () => start());
+  renderUserBar(userbar, me, () => start(), "liste");
   await loadSongs();
   render();
 }
@@ -171,8 +171,8 @@ function songRow(s) {
       onclick: () => setFlag(s, s.is_joker ? "none" : "joker") }, "😳"),
     h("button", { class: `icon ${s.is_bluff ? "on" : ""}`, title: "Bluff-Song (höchstens zwei)",
       onclick: () => setFlag(s, s.is_bluff ? "none" : "bluff") }, "🎭"),
-    h("button", { class: "icon", title: "Entfernen", onclick: () => {
-      if (!window.confirm(`„${s.title}“ aus der Liste entfernen?`)) return;
+    h("button", { class: "icon", title: "Entfernen", onclick: async () => {
+      if (!(await confirmDialog("Song entfernen?", `„${s.title}“ aus der Liste entfernen?`, { ok: "Entfernen", danger: true }))) return;
       act(async () => { songs = await rpc("remove_song", params({ p_song_id: s.id })); render(); });
     } }, "🗑"),
   );
