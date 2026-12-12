@@ -16,7 +16,7 @@ export const CONFIG = {
   // Nur für die Spielen-Seite, Modus "Spotify-Player (Premium)".
   // Die Client ID aus dem Spotify-Dashboard (nicht das Secret!).
   // Leer lassen, wenn nur der einfache Embed-Player genutzt wird.
-  SPOTIFY_CLIENT_ID: "",
+  SPOTIFY_CLIENT_ID: "d45f0808d6ed45a5b911b97fd306bca0",
 
   // So viele Songs braucht jede Liste mindestens.
   MIN_SONGS: 15,
