@@ -193,24 +193,26 @@ export function renderUserBar(el, account, onLogout, active = "") {
   el.className = "topnav";
   const items = !account ? []
     : account.role === "admin"
-      ? [["uebersicht", "🏠 Übersicht", "admin/#uebersicht"], ["spielen", "🎲 Spielen", "spielen/"],
-         ["konten", "👥 Konten", "admin/#konten"], ["test", "🧪 Testmodus", "admin/#test"]]
-      : [["liste", "🎵 Meine Liste", "anlegen/"]];
-  const menu = h("div", { class: "navlinks" }, items.map(([key, label, path]) =>
-    h("a", { href: link(path), class: key === active ? "active" : "" }, label)));
-  const burger = h("button", { class: "burger", "aria-label": "Menü", onclick: () => el.classList.toggle("open") }, "☰");
+      ? [["uebersicht", "Übersicht", "admin/#uebersicht"], ["spielen", "Spielen", "spielen/"],
+         ["konten", "Konten", "admin/#konten"], ["test", "Testmodus", "admin/#test"]]
+      : [["liste", "Meine Liste", "anlegen/"]];
+  // Links und Nutzerbereich gibt es zweimal: in der Leiste (breit) und im
+  // aufklappbaren Menü (schmal). CSS zeigt jeweils nur eines.
+  const links = () => h("div", { class: "navlinks" }, items.map(([key, label, path]) =>
+    h("a", { href: link(path), class: key === active ? "active" : "", onclick: () => el.classList.remove("open") }, label)));
+  const user = () => account ? h("div", { class: "navuser" },
+    h("span", {}, account.display_name),
+    account.is_test ? h("span", { class: "badge test" }, "Test") : null,
+    account.role === "admin" ? h("span", { class: "badge admin" }, "Admin") : null,
+    h("button", { class: "ghost small", onclick: async () => { await logout(); onLogout(); } }, "Abmelden")) : null;
   el.replaceChildren(
-    h("a", { class: "brand", href: link(account?.role === "admin" ? "admin/" : account ? "anlegen/" : "") }, "🎧 ", h("span", { class: "logo" }, "Wer hört denn sowas?")),
-    items.length ? burger : null,
-    menu,
-    account ? h("div", { class: "navuser" },
-      h("span", {}, account.display_name),
-      account.is_test ? h("span", { class: "badge test" }, "Test") : null,
-      account.role === "admin" ? h("span", { class: "badge admin" }, "Admin") : null,
-      h("button", { class: "ghost small", onclick: async () => { await logout(); onLogout(); } }, "Abmelden")) : null,
+    h("div", { class: "navinner" },
+      h("a", { class: "brand", href: link(account?.role === "admin" ? "admin/" : account ? "anlegen/" : "") },
+        "🎧 ", h("span", { class: "logo" }, "Wer hört denn sowas?")),
+      links(), user(),
+      items.length ? h("button", { class: "burger ghost", "aria-label": "Menü", onclick: () => el.classList.toggle("open") }, "☰") : null),
+    h("div", { class: "drawer" }, links(), user()),
   );
-  // Klick auf einen Link im Menü schließt das Handy-Menü.
-  menu.addEventListener("click", () => el.classList.remove("open"));
 }
 
 // ---- Dialoge (statt der grauen Browser-Popups) -----------------------

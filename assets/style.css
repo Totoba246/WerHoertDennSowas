@@ -87,24 +87,30 @@ th { color: var(--muted); font-weight: 500; }
 details summary { cursor: pointer; color: var(--muted); }
 code { background: var(--card2); padding: 1px 5px; border-radius: 4px; }
 
-/* ---- Menüleiste ---- */
-.topnav { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
-  padding: 10px max(16px, calc((100vw - 1100px) / 2)); background: #0f0d15ee; backdrop-filter: blur(8px);
+/* ---- Menüleiste ----
+   Eine Zeile: Logo | Links | Name + Abmelden. Unter 980px (oder bei
+   großem Zoom) klappt alles in ein Menü hinter ☰. */
+.topnav { position: sticky; top: 0; z-index: 20; background: #0f0d15f2; backdrop-filter: blur(8px);
   border-bottom: 1px solid #2f2a3c; }
-.topnav .brand { font-weight: 800; font-size: 1.1rem; text-decoration: none; color: var(--text); white-space: nowrap; }
+.topnav .navinner { max-width: 1100px; margin: 0 auto; padding: 0 16px; height: 56px;
+  display: flex; align-items: center; gap: 12px; }
+.topnav .brand { font-weight: 800; font-size: 1.05rem; text-decoration: none; color: var(--text); white-space: nowrap; flex: none; }
 .topnav .brand .logo { background: linear-gradient(90deg, var(--accent), var(--accent2));
   -webkit-background-clip: text; background-clip: text; color: transparent; }
-.topnav .navlinks { display: flex; gap: 4px; flex: 1; }
-.topnav .navlinks a { color: var(--muted); text-decoration: none; padding: 8px 12px; border-radius: 10px; white-space: nowrap; }
+.topnav .navlinks { display: flex; gap: 2px; align-items: center; margin-left: 12px; }
+.topnav .navlinks a { color: var(--muted); text-decoration: none; padding: 7px 12px; border-radius: 9px; white-space: nowrap; font-size: .95rem; }
 .topnav .navlinks a:hover { background: var(--card); color: var(--text); }
 .topnav .navlinks a.active { background: var(--card2); color: var(--text); font-weight: 600; }
-.topnav .navuser { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: .9rem; margin-left: auto; }
-.topnav .burger { display: none; margin-left: auto; font-size: 1.2rem; }
-@media (max-width: 760px) {
+.topnav .navuser { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .9rem; margin-left: auto; white-space: nowrap; }
+.topnav .burger { display: none; margin-left: auto; font-size: 1.2rem; padding: 6px 12px; }
+.topnav .drawer { display: none; }
+@media (max-width: 980px) {
   .topnav .burger { display: block; }
-  .topnav .navlinks, .topnav .navuser { display: none; width: 100%; }
-  .topnav.open .navlinks { display: flex; flex-direction: column; }
-  .topnav.open .navuser { display: flex; margin-left: 0; }
+  .topnav .navinner .navlinks, .topnav .navinner .navuser { display: none; }
+  .topnav.open .drawer { display: block; max-width: 1100px; margin: 0 auto; padding: 4px 16px 12px; }
+  .topnav .drawer .navlinks { display: flex; flex-direction: column; align-items: stretch; margin: 0; }
+  .topnav .drawer .navlinks a { padding: 12px; font-size: 1rem; }
+  .topnav .drawer .navuser { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid #2f2a3c; }
 }
 .pagehead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 18px 0 14px; }
 .pagehead h1 { margin: 0; }

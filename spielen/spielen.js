@@ -468,37 +468,52 @@ function viewGuess() {
   const isIntro = c.event === "intro";
   const card = EVENT_CARDS.find((x) => x.id === c.event);
 
-  // Titel und Interpret
-  const titleBox = c.titleAnswered ? null : h("div", { class: "box" },
-    h("b", {}, isIntro ? `Intro: Nur die ersten ${s.introSeconds} Sekunden zählen!` : "Kennt ihr Titel und Interpret?"),
-    isIntro ? h("div", { style: "margin:8px 0" },
+  // Titel und Interpret – getrennt vom Zuordnen. Entweder jetzt auflösen
+  // (nur Titel und Interpret, nicht wem der Song gehört) oder später:
+  // dann fragt die Auflösung am Ende nochmal nach.
+  const titleBox = c.titleAnswered || c.titleLater ? null : h("div", { class: "box" },
+    h("b", {}, isIntro ? `Intro: Für Titel und Interpret zählen nur die ersten ${s.introSeconds} Sekunden!` : "Titel und Interpret"),
+    isIntro && !c.titleShown ? h("div", { style: "margin:8px 0" },
       h("button", { class: "secondary", onclick: () => act(async () => {
         await player.playFromStart();
         setTimeout(() => player.pause().catch(() => {}), s.introSeconds * 1000 + 300);
       }) }, `▶ Intro abspielen (${s.introSeconds} s)`)) : null,
-    h("div", { class: "row", style: "margin-top:8px" },
-      h("button", { class: "okb", onclick: () => {
-        const gain = isIntro ? 2 : 1;
-        ts.chips += gain; c.titleAnswered = true;
-        logHistory(`${game.teams[st().turnTeam].name}: Titel und Interpret gewusst, +${gain} Chip${gain > 1 ? "s" : ""}`);
-        save(); renderGame();
-      } }, `Beides richtig (+${isIntro ? 2 : 1} Chip${isIntro ? "s" : ""})`),
-      h("button", { onclick: () => { c.titleAnswered = true; save(); renderGame(); } }, "Nicht gewusst")),
-    h("p", { class: "hint" }, "Den richtigen Titel seht ihr erst bei der Auflösung. Im Zweifel nach der Auflösung über „Korrigieren“ anpassen."),
+    !c.titleShown
+      ? h("div", {},
+          h("p", { class: "hint" }, "Sagt laut, was ihr glaubt. Dann auflösen – angezeigt werden nur Titel und Interpret, nicht wem der Song gehört."),
+          h("div", { class: "row" },
+            h("button", { class: "secondary", onclick: () => { c.titleShown = true; save(); renderGame(); } }, "🔍 Titel und Interpret auflösen"),
+            h("button", { class: "ghost", onclick: () => { c.titleLater = true; save(); renderGame(); } }, "Erst nach dem Zuordnen")))
+      : h("div", {},
+          h("div", { class: "titlereveal" }, h("div", { class: "t" }, c.song.title), h("div", { class: "a" }, c.song.artist)),
+          titleButtons(c, ts, isIntro)),
   );
 
-  // Personen zum Zuordnen
+  // Personen zum Zuordnen. Normal genau eine Person; mit dem Schalter
+  // „gehört mehreren“ mehrere (dann nur richtig, wenn es genau alle sind).
   const people = h("div", { class: "people", style: `--tc:${teamColor}` }, opponentIds().map((id) => {
     const struck = c.struck.includes(id);
     return h("button", {
       class: `${c.guess.includes(id) ? "sel" : ""} ${struck ? "struck" : ""}`,
       disabled: struck,
       onclick: () => {
-        c.guess = c.guess.includes(id) ? c.guess.filter((x) => x !== id) : [...c.guess, id];
+        if (c.multi) c.guess = c.guess.includes(id) ? c.guess.filter((x) => x !== id) : [...c.guess, id];
+        else c.guess = c.guess.includes(id) ? [] : [id];
         renderGame();
       },
     }, nameOf(id));
   }));
+  const multiToggle = h("div", { class: `multitoggle ${c.multi ? "on" : ""}`, onclick: () => {
+    c.multi = !c.multi;
+    if (!c.multi) c.guess = c.guess.slice(0, 1);
+    renderGame();
+  } },
+    h("span", { class: "switch" }, h("span", {})),
+    h("div", {},
+      h("b", {}, "Der Song gehört mehreren Personen"),
+      h("div", { class: "hint" }, c.multi
+        ? "Tippt alle an, denen er gehört. Genau richtig = +1 Extrakarte. Gehört er nur einer Person oder fehlt jemand = keine Karte."
+        : "Einschalten, wenn ihr sicher seid, dass mehrere diesen Song haben.")));
 
   const canStrike = !c.noChips && ts.chips >= 1 && strikeOption(opponentIds(), c.song.owners, c.struck, () => 0) !== null;
   const maxBet = Math.min(s.maxBet, ts.chips);
@@ -510,8 +525,8 @@ function viewGuess() {
     !card?.timed ? h("p", { class: "muted" }, "Oben ▶ drücken zum Abspielen.") : null,
     titleBox,
     h("h2", {}, "Wem gehört der Song?"),
-    h("p", { class: "hint" }, "Mehrere antippen, wenn ihr glaubt, dass der Song mehreren gehört. Stimmt das, gibt es eine Extrakarte, sonst keine."),
     people,
+    multiToggle,
     c.noChips ? null : h("div", { class: "row", style: "justify-content:center" },
       h("button", { disabled: !canStrike, onclick: () => {
         const id = strikeOption(opponentIds(), c.song.owners, c.struck);
@@ -529,9 +544,21 @@ function viewGuess() {
       h("input", { type: "checkbox", checked: c.geheim, onchange: (e) => (c.geheim = e.target.checked) }),
       " Alle haben verdeckt dasselbe getippt") : null,
     h("div", { style: "margin-top:16px" },
-      h("button", { class: "primary big", disabled: !c.guess.length, onclick: () => act(submitGuess) },
+      h("button", { class: "primary big", disabled: !c.guess.length || (c.multi && c.guess.length < 2), onclick: () => act(submitGuess) },
         c.guess.length > 1 ? `Tipp abgeben: ${c.guess.map(nameOf).join(" + ")}` : "Tipp abgeben")),
   );
+}
+
+// Knöpfe „gewusst / nicht gewusst“ (vor dem Zuordnen oder in der Auflösung).
+function titleButtons(c, ts, isIntro) {
+  const gain = isIntro ? 2 : 1;
+  return h("div", { class: "row", style: "justify-content:center;margin-top:8px" },
+    h("button", { class: "okb", onclick: () => {
+      ts.chips += gain; c.titleAnswered = true; c.titleKnown = true;
+      logHistory(`${game.teams[st().turnTeam].name}: Titel und Interpret gewusst, +${gain} Chip${gain > 1 ? "s" : ""}`);
+      save(); renderGame();
+    } }, `✓ Beides gewusst (+${gain} Chip${gain > 1 ? "s" : ""})`),
+    h("button", { onclick: () => { c.titleAnswered = true; save(); renderGame(); } }, "✗ Nicht gewusst"));
 }
 
 async function submitGuess() {
@@ -575,7 +602,11 @@ function viewReveal() {
         song.jokerOwners.length ? h("span", { class: "badge joker" }, `😳 Peinlichkeits-Joker von ${song.jokerOwners.map(nameOf).join(", ")}`) : null,
         song.bluffOwners.length ? h("span", { class: "badge bluff" }, `🎭 Bluff von ${song.bluffOwners.map(nameOf).join(", ")}`) : null,
       )),
-    h("ul", { class: "lines" }, r.lines.map((l) => h("li", {}, l))),
+    h("ul", { class: "lines" }, r.lines.map((l) => h("li", {}, l)),
+      c.titleKnown ? h("li", {}, `Titel und Interpret gewusst: +${c.event === "intro" ? 2 : 1} Chip${c.event === "intro" ? "s" : ""}`) : null),
+    !c.titleAnswered ? h("div", { class: "box", style: "text-align:center" },
+      h("b", {}, "Hattet ihr Titel und Interpret richtig?"),
+      titleButtons(c, st().teamsState[st().turnTeam], c.event === "intro")) : null,
     st().winner != null
       ? h("div", { class: "winner" }, `🏆 ${game.teams[st().winner].name} gewinnt!`)
       : null,

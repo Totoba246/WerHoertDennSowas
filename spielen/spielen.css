@@ -49,3 +49,13 @@ ul.lines { text-align: left; max-width: 520px; margin: 8px auto; }
   text-align: center; padding: 24px; cursor: pointer; }
 .title-overlay .t { font-size: clamp(2rem, 7vw, 5rem); font-weight: 800; }
 .title-overlay .a { font-size: clamp(1.2rem, 3vw, 2rem); color: var(--muted); margin-top: 8px; }
+.titlereveal { text-align: center; margin: 10px 0; }
+.titlereveal .t { font-size: 1.8rem; font-weight: 800; }
+.titlereveal .a { font-size: 1.2rem; color: var(--muted); }
+.multitoggle { display: flex; gap: 12px; align-items: center; max-width: 560px; margin: 4px auto 14px; padding: 10px 14px;
+  border-radius: 12px; background: var(--card2); cursor: pointer; text-align: left; border: 2px solid transparent; }
+.multitoggle.on { border-color: var(--warn); }
+.switch { flex: none; width: 44px; height: 24px; border-radius: 12px; background: var(--line); position: relative; transition: background .15s; }
+.switch > span { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .15s; }
+.multitoggle.on .switch { background: var(--warn); }
+.multitoggle.on .switch > span { left: 23px; }
