@@ -11,7 +11,7 @@ export const CONFIG = {
 
   // Name der Edge Function in der URL (…/functions/v1/<NAME>).
   // Steht in Supabase → Edge Functions in der Spalte URL am Ende.
-  SEARCH_FUNCTION: "spotify-search",
+  SEARCH_FUNCTION: "smooth-processor",
 
   // Nur für die Spielen-Seite, Modus "Spotify-Player (Premium)".
   // Die Client ID aus dem Spotify-Dashboard (nicht das Secret!).
