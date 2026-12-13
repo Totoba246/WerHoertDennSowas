@@ -101,7 +101,7 @@ function render() {
           h("li", {}, `Such dir mindestens ${min} Songs, die zu dir passen. Das andere Team muss später erraten, dass sie von dir sind.`),
           h("li", {}, "Mit ▶ hörst du kurz rein, damit du die richtige Version erwischst."),
           h("li", {}, "😳 Guilty Pleasure (genau einer): ein Song, den du heimlich liebst, für den du dich aber ein bisschen schämst – den niemand von dir erwarten würde. Erkennt das andere Team trotzdem, dass er von dir ist, zählt er doppelt. Er macht das Raten schwerer und die Auflösung lustiger."),
-          h("li", {}, "🎭 Bluff (bis zu zwei, freiwillig): ein Song, der bewusst gar nicht nach dir klingt, sondern eher nach jemand anderem aus deinem Team. Ziel: das andere Team auf die falsche Fährte locken. Ordnet es ihn falsch zu, bekommt dein Team 1 Chip. Durchschaut es den Bluff, bekommt es selbst 1 Chip. Der Song zählt trotzdem als deiner."),
+          h("li", {}, "🎭 Bluff (bis zu zwei, freiwillig): ein Song, der wirklich von dir ist, den dir aber niemand zutrauen würde, weil er überhaupt nicht nach dir klingt. Ziel: das andere Team auf die falsche Fährte locken. Ordnet es ihn falsch zu, bekommt dein Team 1 Chip. Durchschaut es den Bluff, bekommt es selbst 1 Chip. Der Song zählt trotzdem als deiner."),
           h("li", {}, "Alles wird sofort gespeichert. Du kannst jederzeit wiederkommen und weitermachen."),
           h("li", {}, "Schon gespielte Songs kommen nicht wieder dran. Für die nächste Runde brauchst du wieder genug ungespielte."),
         ),
