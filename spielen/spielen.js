@@ -8,7 +8,8 @@
 //  Ablauf eines Zugs (state.current.phase):
 //   idle   → "Song ziehen": evtl. Ereigniskarte, Song auswählen
 //   event  → Ereigniskarte anzeigen
-//   timed  → Pantomime/Summen mit Zeit; nur bei Erfolg weiter zu "guess"
+//   timed  → Pantomime/Summen mit Zeit; Pantomime nur bei Erfolg weiter zu "guess",
+//            Summen auch ohne Erfolg (dann "hummedOnly": Song bleibt stumm)
 //   guess  → hören, Titel/Interpret, Chips (streichen, wetten), Tipp
 //   reveal → Auflösung, Punkte verteilen, Song als gespielt speichern
 //
@@ -291,7 +292,7 @@ function renderGame() {
   const c = cur();
   const phase = st().winner != null && !c ? "winner" : c?.phase || "idle";
   playerbox.classList.toggle("revealed", phase === "reveal");
-  setPlayerVisible(["guess", "reveal"].includes(phase) || (phase === "timed" && c.event === "summen"));
+  setPlayerVisible((phase === "guess" && !c.hummedOnly) || phase === "reveal" || (phase === "timed" && c.event === "summen"));
   const views = { idle: viewIdle, event: viewEvent, timed: viewTimed, guess: viewGuess, reveal: viewReveal, winner: viewWinner };
   app.replaceChildren(h("div", { class: "card phase" }, views[phase]()));
 }
@@ -411,7 +412,16 @@ function viewTimed() {
         c.phase = "guess"; c.noChips = true; c.titleAnswered = true;
         save(); renderGame();
       } }, "✓ Titel erraten"),
-      h("button", { class: "badb big", onclick: () => act(failTimed) }, "✗ Nicht geschafft")),
+      isPanto
+        ? h("button", { class: "badb big", onclick: () => act(failTimed) }, "✗ Nicht geschafft")
+        : h("button", { class: "badb big", onclick: () => {
+            // Summen nicht erraten: trotzdem zuordnen, aber ohne den Song zu
+            // hören und ohne die summende Person (nur wer das Summen kennt).
+            stopTimer(); stopPlayback();
+            c.phase = "guess"; c.noChips = true; c.titleAnswered = true; c.hummedOnly = true;
+            logHistory(`${game.teams[st().turnTeam].name}: Summen nicht erraten, ordnet ohne den Song zu`);
+            save(); renderGame();
+          } }, "✗ Titel nicht erraten")),
   );
 }
 
@@ -490,7 +500,7 @@ function viewGuess() {
   );
 
   // Personen zum Zuordnen. Normal genau eine Person; mit dem Schalter
-  // „gehört mehreren“ mehrere (dann nur richtig, wenn es genau alle sind).
+  // „gehört mehreren“ mehrere: jede richtige Person = 1 Karte, eine falsche = nichts.
   const people = h("div", { class: "people", style: `--tc:${teamColor}` }, opponentIds().map((id) => {
     const struck = c.struck.includes(id);
     return h("button", {
@@ -512,7 +522,7 @@ function viewGuess() {
     h("div", {},
       h("b", {}, "Der Song gehört mehreren Personen"),
       h("div", { class: "hint" }, c.multi
-        ? "Tippt alle an, denen er gehört. Genau richtig = +1 Extrakarte. Gehört er nur einer Person oder fehlt jemand = keine Karte."
+        ? "Tippt an, wem er gehört. Jede richtige Person = 1 Karte. Ist auch nur eine falsche Person dabei, gibt es gar nichts."
         : "Einschalten, wenn ihr sicher seid, dass mehrere diesen Song haben.")));
 
   const canStrike = !c.noChips && ts.chips >= 1 && strikeOption(opponentIds(), c.song.owners, c.struck, () => 0) !== null;
@@ -521,7 +531,11 @@ function viewGuess() {
 
   return h("div", {},
     card && !card.timed ? h("p", {}, h("span", { class: "badge" }, `${card.icon} ${card.name}`), " ", card.text) : null,
-    card?.timed ? h("p", {}, h("span", { class: "badge ok" }, `${card.icon} ${card.name} geschafft`), " Jetzt zuordnen.") : null,
+    c.hummedOnly
+      ? h("div", { class: "box" }, h("span", { class: "badge" }, "🎶 Summen nicht erraten"),
+          " Ihr dürft trotzdem zuordnen, aber der Song wird nicht abgespielt. Es entscheiden nur die, die bloß das Summen gehört haben – die summende Person hält sich raus.")
+      : card?.timed ? h("p", {}, h("span", { class: "badge ok" }, `${card.icon} ${card.name} geschafft`),
+          c.event === "summen" ? " Jetzt dürfen alle den Song hören (oben ▶) und dann zuordnen." : " Jetzt zuordnen.") : null,
     !card?.timed ? h("p", { class: "muted" }, "Oben ▶ drücken zum Abspielen.") : null,
     titleBox,
     h("h2", {}, "Wem gehört der Song?"),
@@ -566,7 +580,7 @@ async function submitGuess() {
   const gi = st().turnTeam, oi = opponentIdx();
   const res = evaluateGuess({
     owners: c.song.owners, guessIds: c.guess,
-    isJoker: c.song.jokerOwners.length > 0, isBluff: c.song.bluffOwners.length > 0,
+    jokerOwners: c.song.jokerOwners, isBluff: c.song.bluffOwners.length > 0,
     bet: c.noChips ? 0 : c.bet, geheimUnanimous: c.event === "geheim" && c.geheim,
   });
   const g = st().teamsState[gi], o = st().teamsState[oi];
@@ -599,7 +613,7 @@ function viewReveal() {
         h("h2", { style: "margin:0" }, song.title),
         h("div", { class: "muted" }, song.artist),
         h("p", {}, "Gehört: ", h("b", {}, song.owners.map(nameOf).join(" + "))),
-        song.jokerOwners.length ? h("span", { class: "badge joker" }, `😳 Peinlichkeits-Joker von ${song.jokerOwners.map(nameOf).join(", ")}`) : null,
+        song.jokerOwners.length ? h("span", { class: "badge joker" }, `😳 Guilty Pleasure von ${song.jokerOwners.map(nameOf).join(", ")}`) : null,
         song.bluffOwners.length ? h("span", { class: "badge bluff" }, `🎭 Bluff von ${song.bluffOwners.map(nameOf).join(", ")}`) : null,
       )),
     h("ul", { class: "lines" }, r.lines.map((l) => h("li", {}, l)),

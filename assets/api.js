@@ -253,7 +253,7 @@ export function songListView(songs) {
     s.cover_url ? h("img", { class: "cover", src: s.cover_url, alt: "" }) : h("div", { class: "cover" }),
     h("div", { class: "meta" },
       h("b", {}, s.title,
-        s.is_joker ? h("span", { class: "badge joker" }, "Joker") : null,
+        s.is_joker ? h("span", { class: "badge joker" }, "Guilty Pleasure") : null,
         s.is_bluff ? h("span", { class: "badge bluff" }, "Bluff") : null,
         s.played ? h("span", { class: "badge played" }, "schon gespielt") : null),
       h("small", {}, s.artist + (s.album ? " · " + s.album : ""))))));

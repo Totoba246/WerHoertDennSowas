@@ -65,7 +65,7 @@ create table if not exists public.songs (
   unique (account_id, spotify_id),
   check (not (is_joker and is_bluff))
 );
--- Höchstens ein Peinlichkeits-Joker pro Person.
+-- Höchstens ein Guilty Pleasure pro Person.
 create unique index if not exists songs_one_joker_per_account
   on public.songs (account_id) where is_joker;
 create index if not exists songs_spotify_idx on public.songs (spotify_id);
@@ -295,7 +295,7 @@ begin
   return public._songs_json(t.id);
 end $$;
 
--- p_flag: 'joker' (Peinlichkeits-Joker, genau einer), 'bluff' (max. 2) oder 'none'
+-- p_flag: 'joker' (Guilty Pleasure, genau einer), 'bluff' (max. 2) oder 'none'
 create or replace function public.set_song_flag(p_token text, p_song_id uuid, p_flag text, p_account_id uuid default null)
 returns json
 language plpgsql security definer set search_path = public, extensions
@@ -427,7 +427,7 @@ end $$;
 -- 6. Spiel (alles nur für Admin)
 -- ---------------------------------------------------------------------
 
--- Alle Spieler (Test oder echt) mit ihren Songs, inkl. Joker/Bluff und "gespielt".
+-- Alle Spieler (Test oder echt) mit ihren Songs, inkl. Guilty Pleasure/Bluff und "gespielt".
 create or replace function public.game_pool(p_token text, p_is_test boolean)
 returns json
 language plpgsql security definer set search_path = public, extensions

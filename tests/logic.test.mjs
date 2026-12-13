@@ -28,24 +28,24 @@ test("geteilter Song, eine richtige Person reicht", () => {
   const r = evaluateGuess({ owners: ["anna", "ben"], guessIds: ["ben"] });
   assert.equal(r.correct, true); assert.equal(r.cards, 1);
 });
-test("geteilter Song, beide genannt = Extrakarte", () => {
+test("geteilter Song, beide genannt = 2 Karten", () => {
   const r = evaluateGuess({ owners: ["anna", "ben"], guessIds: ["ben", "anna"] });
   assert.equal(r.correct, true); assert.equal(r.cards, 2);
 });
-test("mehrere genannt, gehört nur einer = keine Karte", () => {
+test("Song gehört 3, zwei genannt = 2 Karten, alle drei = 3", () => {
+  assert.equal(evaluateGuess({ owners: ["a", "b", "c"], guessIds: ["a", "b"] }).cards, 2);
+  assert.equal(evaluateGuess({ owners: ["a", "b", "c"], guessIds: ["a", "b", "c"] }).cards, 3);
+});
+test("eine falsche Person dabei = gar nichts", () => {
   const r = evaluateGuess({ owners: ["anna"], guessIds: ["anna", "ben"] });
   assert.equal(r.correct, false); assert.equal(r.cards, 0);
+  assert.equal(evaluateGuess({ owners: ["a", "b", "c"], guessIds: ["a", "b", "d"] }).cards, 0);
 });
-test("mehrere genannt, aber nicht genau die richtigen", () => {
-  const r = evaluateGuess({ owners: ["anna", "ben"], guessIds: ["anna", "cem"] });
-  assert.equal(r.correct, false);
-  const r2 = evaluateGuess({ owners: ["anna", "ben"], guessIds: ["anna", "ben", "cem"] });
-  assert.equal(r2.correct, false);
-});
-test("Joker verdoppelt nur bei richtig", () => {
-  assert.equal(evaluateGuess({ owners: ["anna"], guessIds: ["anna"], isJoker: true }).cards, 2);
-  assert.equal(evaluateGuess({ owners: ["anna"], guessIds: ["ben"], isJoker: true }).cards, 0);
-  assert.equal(evaluateGuess({ owners: ["anna", "ben"], guessIds: ["anna", "ben"], isJoker: true }).cards, 4);
+test("Guilty Pleasure zählt doppelt, nur bei der Person, die ihn markiert hat", () => {
+  assert.equal(evaluateGuess({ owners: ["anna"], guessIds: ["anna"], jokerOwners: ["anna"] }).cards, 2);
+  assert.equal(evaluateGuess({ owners: ["anna"], guessIds: ["ben"], jokerOwners: ["anna"] }).cards, 0);
+  assert.equal(evaluateGuess({ owners: ["anna", "ben"], guessIds: ["anna", "ben"], jokerOwners: ["anna"] }).cards, 3);
+  assert.equal(evaluateGuess({ owners: ["anna", "ben"], guessIds: ["ben"], jokerOwners: ["anna"] }).cards, 1);
 });
 test("Bluff: Chip für das richtige Team", () => {
   const ok = evaluateGuess({ owners: ["ben"], guessIds: ["ben"], isBluff: true });

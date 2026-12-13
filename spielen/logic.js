@@ -14,7 +14,7 @@ export const EVENT_CARDS = [
   },
   {
     id: "summen", name: "Summen", icon: "🎶",
-    text: "Eine Person aus eurem Team hört den Song allein über Kopfhörer und summt die Melodie, ohne Worte. Nur wenn ihr den Titel in der Zeit erratet, dürft ihr zuordnen.",
+    text: "Eine Person aus eurem Team hört den Song allein über Kopfhörer und summt die Melodie, ohne Worte. Erratet ihr den Titel in der Zeit, hören alle den Song und ihr ordnet ihn zu. Schafft ihr es nicht, dürft ihr trotzdem zuordnen, aber ohne den Song zu hören, und nur die Personen, die bloß das Summen kennen. Die summende Person hält sich raus.",
     timed: true, headphones: true,
   },
   {
@@ -73,7 +73,7 @@ export function pickSong(pool, opponentIds, playedNow = new Set(), rng = Math.ra
   return { ...describeSong(pool, opponentIds, song.spotify_id), pickedFrom: person.id };
 }
 
-// Alle Besitzer (im Gegnerteam) eines Songs, plus Joker/Bluff-Infos.
+// Alle Besitzer (im Gegnerteam) eines Songs, plus Guilty-Pleasure-/Bluff-Infos.
 export function describeSong(pool, opponentIds, spotifyId) {
   const owners = [];
   let base = null, jokerOwners = [], bluffOwners = [];
@@ -105,35 +105,32 @@ export function strikeOption(opponentIds, owners, struck, rng = Math.random) {
 }
 
 // Wertet einen Tipp aus.
-//  owners:     wem der Song (im Gegnerteam) gehört
-//  guessIds:   wen das Team genannt hat (eine oder mehrere Personen)
-//  isJoker:    Song ist bei einem Besitzer Peinlichkeits-Joker
-//  isBluff:    Song ist bei einem Besitzer Bluff-Song
-//  bet:        gesetzte Chips (0 = keine Wette)
+//  owners:      wem der Song (im Gegnerteam) gehört
+//  guessIds:    wen das Team genannt hat (eine oder mehrere Personen)
+//  jokerOwners: bei wem der Song als Guilty Pleasure markiert ist
+//  isBluff:     Song ist bei einem Besitzer Bluff-Song
+//  bet:         gesetzte Chips (0 = keine Wette)
 //  geheimUnanimous: bei Geheimabstimmung, ob alle dasselbe getippt haben
+// Regel: Jede genannte Person, der der Song gehört, bringt 1 Karte
+// (2 Karten, wenn es ihr Guilty Pleasure ist). Ist auch nur eine
+// genannte Person falsch, gibt es gar nichts.
 // Ergebnis: { correct, cards, guessChips, otherChips, lines:[Text] }
-export function evaluateGuess({ owners, guessIds, isJoker = false, isBluff = false, bet = 0, geheimUnanimous = false }) {
+export function evaluateGuess({ owners, guessIds, jokerOwners = [], isBluff = false, bet = 0, geheimUnanimous = false }) {
   const lines = [];
   const guess = [...new Set(guessIds)];
-  let correct;
-  if (guess.length === 0) {
-    correct = false;
-  } else if (guess.length === 1) {
-    correct = owners.includes(guess[0]);
-  } else {
-    // Mehrere genannt: nur richtig, wenn es GENAU alle Besitzer sind.
-    correct = owners.length > 1 && guess.length === owners.length && guess.every((g) => owners.includes(g));
-  }
+  const correct = guess.length > 0 && guess.every((g) => owners.includes(g));
 
   let cards = 0, guessChips = 0, otherChips = 0;
   if (correct) {
-    cards = 1;
-    lines.push("Richtig zugeordnet: +1 Karte");
-    if (guess.length > 1) { cards += 1; lines.push("Alle Besitzer genannt: +1 Extrakarte"); }
-    if (isJoker) { cards *= 2; lines.push("Peinlichkeits-Joker: Karten verdoppelt"); }
+    cards = guess.length;
+    lines.push(guess.length > 1 ? `${guess.length} richtige Personen genannt: +${guess.length} Karten` : "Richtig zugeordnet: +1 Karte");
+    const gp = guess.filter((g) => jokerOwners.includes(g)).length;
+    if (gp) { cards += gp; lines.push(`Guilty Pleasure erraten: zählt doppelt (+${gp} Karte${gp > 1 ? "n" : ""})`); }
+    if (owners.length > guess.length) lines.push(`Der Song gehört ${owners.length} Personen – ihr habt ${guess.length} davon genannt.`);
+  } else if (guess.length > 1) {
+    lines.push("Mindestens eine genannte Person ist falsch: keine Karte");
   } else {
-    if (guess.length > 1 && owners.length === 1) lines.push("Mehrere genannt, der Song gehört aber nur einer Person: keine Karte");
-    else lines.push("Falsch zugeordnet: keine Karte");
+    lines.push("Falsch zugeordnet: keine Karte");
   }
   if (isBluff) {
     if (correct) { guessChips += 1; lines.push("Bluff durchschaut: +1 Chip"); }

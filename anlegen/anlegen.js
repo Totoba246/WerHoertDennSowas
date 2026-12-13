@@ -7,7 +7,7 @@
 //      man auf jedem Gerät immer den aktuellen Stand.
 //   3. Suchen (Edge Function "spotify-search"), probehören (Spotify-Embed,
 //      sonst Apple-Vorschau), hinzufügen (rpc "add_song").
-//   4. Markieren: Peinlichkeits-Joker (genau 1), Bluff (bis zu 2).
+//   4. Markieren: Guilty Pleasure (genau 1), Bluff (bis zu 2).
 //
 //  Admin-Sonderfall: anlegen/?konto=<id> bearbeitet die Liste eines
 //  anderen Kontos (praktisch für Testkonten). Der Link kommt von der
@@ -94,14 +94,14 @@ function render() {
       h("div", { class: `progress ${done ? "done" : ""}` }, h("div", { style: `width:${Math.min(100, (unplayed / min) * 100)}%` })),
       h("p", { class: "hint" },
         `${unplayed} ungespielte Songs`, songs.length > unplayed ? ` · ${songs.length - unplayed} schon gespielt` : "",
-        ` · Joker: ${joker ? "gesetzt" : "fehlt noch"} · Bluffs: ${bluffs}/2`),
+        ` · Guilty Pleasure: ${joker ? "gesetzt" : "fehlt noch"} · Bluffs: ${bluffs}/2`),
       h("details", {},
         h("summary", {}, "Wie funktioniert das?"),
         h("ul", { class: "hint" },
           h("li", {}, `Such dir mindestens ${min} Songs, die zu dir passen. Das andere Team muss später erraten, dass sie von dir sind.`),
           h("li", {}, "Mit ▶ hörst du kurz rein, damit du die richtige Version erwischst."),
-          h("li", {}, "😳 Peinlichkeits-Joker: Markiere genau einen Song, für den du dich ein bisschen schämst. Wird er richtig erraten, zählt er doppelt."),
-          h("li", {}, "🎭 Bluff: Bis zu zwei Songs, die eigentlich gar nicht nach dir klingen. Fällt das andere Team drauf rein, bekommt dein Team einen Chip."),
+          h("li", {}, "😳 Guilty Pleasure (genau einer): ein Song, den du heimlich liebst, für den du dich aber ein bisschen schämst – den niemand von dir erwarten würde. Erkennt das andere Team trotzdem, dass er von dir ist, zählt er doppelt. Er macht das Raten schwerer und die Auflösung lustiger."),
+          h("li", {}, "🎭 Bluff (bis zu zwei, freiwillig): ein Song, der bewusst gar nicht nach dir klingt, sondern eher nach jemand anderem aus deinem Team. Ziel: das andere Team auf die falsche Fährte locken. Ordnet es ihn falsch zu, bekommt dein Team 1 Chip. Durchschaut es den Bluff, bekommt es selbst 1 Chip. Der Song zählt trotzdem als deiner."),
           h("li", {}, "Alles wird sofort gespeichert. Du kannst jederzeit wiederkommen und weitermachen."),
           h("li", {}, "Schon gespielte Songs kommen nicht wieder dran. Für die nächste Runde brauchst du wieder genug ungespielte."),
         ),
@@ -162,12 +162,12 @@ function songRow(s) {
     s.cover_url ? h("img", { class: "cover", src: s.cover_url, alt: "" }) : h("div", { class: "cover" }),
     h("div", { class: "meta" },
       h("b", {}, s.title,
-        s.is_joker ? h("span", { class: "badge joker" }, "Joker") : null,
+        s.is_joker ? h("span", { class: "badge joker" }, "Guilty Pleasure") : null,
         s.is_bluff ? h("span", { class: "badge bluff" }, "Bluff") : null,
         s.played ? h("span", { class: "badge played" }, "schon gespielt") : null),
       h("small", {}, s.artist + (s.album ? " · " + s.album : ""))),
     h("button", { class: "icon", title: "Reinhören", onclick: () => togglePreview(li, s) }, "▶"),
-    h("button", { class: `icon ${s.is_joker ? "on" : ""}`, title: "Peinlichkeits-Joker (genau einer)",
+    h("button", { class: `icon ${s.is_joker ? "on" : ""}`, title: "Guilty Pleasure (genau einer)",
       onclick: () => setFlag(s, s.is_joker ? "none" : "joker") }, "😳"),
     h("button", { class: `icon ${s.is_bluff ? "on" : ""}`, title: "Bluff-Song (höchstens zwei)",
       onclick: () => setFlag(s, s.is_bluff ? "none" : "bluff") }, "🎭"),

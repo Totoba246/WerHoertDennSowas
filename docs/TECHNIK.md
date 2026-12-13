@@ -36,7 +36,7 @@ Browser (GitHub Pages)                    Supabase
 | `assets/config.js` | Supabase-URL, Publishable key, Mindestzahl Songs, optional Spotify Client ID |
 | `assets/api.js` | Gemeinsamer Code: `rpc()` für Datenbank-Aufrufe, Login, Suche, Menüleiste, Dialoge |
 | `assets/style.css` | Aussehen aller Seiten |
-| `anlegen/anlegen.js` | Songliste: suchen, reinhören, hinzufügen, Joker/Bluff, Passwort ändern |
+| `anlegen/anlegen.js` | Songliste: suchen, reinhören, hinzufügen, Guilty Pleasure/Bluff, Passwort ändern |
 | `admin/admin.js` | Admin-Bereich: Übersicht (#uebersicht), Konten (#konten), Testmodus (#test) |
 | `admin/testdata.js` | Namen der Testspieler und Suchbegriffe für Testsongs |
 | `spielen/spielen.js` | Ablauf am Spieleabend (Bildschirme, Knöpfe, Speichern) |
@@ -76,11 +76,17 @@ Alle Regeln, die Karten und Chips verteilen, stehen in `spielen/logic.js`:
 - `pickSong` wählt erst zufällig eine Person aus dem Gegnerteam, die noch
   ungespielte Songs hat, dann einen ihrer Songs.
 - `strikeOption` streicht eine falsche Person; es bleiben immer mindestens 2.
-- `evaluateGuess` wertet den Tipp aus: eine Person genannt und sie besitzt
-  den Song → 1 Karte. Mehrere genannt → nur richtig, wenn es genau alle
-  Besitzer sind, dann 1 Extrakarte. Joker verdoppelt die Karten. Bluff gibt
+- `evaluateGuess` wertet den Tipp aus: jede genannte Person, der der Song
+  gehört → 1 Karte (2, wenn es ihr Guilty Pleasure ist). Ist auch nur eine
+  genannte Person falsch → gar nichts. Bluff gibt
   1 Chip an das Team, das richtig lag (bzw. an das Bluff-Team). Wette:
   gewonnen +Einsatz, verloren −Einsatz.
+
+Ereigniskarten mit Zeit (`viewTimed` in `spielen.js`): Pantomime nicht
+geschafft → keine Karte, Song zurück in den Stapel. Summen nicht erraten →
+trotzdem zuordnen, aber der Player bleibt versteckt (`hummedOnly`), keine
+Chips für Titel, kein Streichen und keine Wette. Summen erraten → alle
+hören den Song, dann zuordnen.
 
 Neue Ereigniskarte? In `EVENT_CARDS` (logic.js) eintragen und in
 `DEFAULT_SETTINGS.events` einen Schalter ergänzen. Braucht sie eigenes
@@ -109,5 +115,5 @@ Verhalten, in `spielen.js` bei `viewGuess`/`viewTimed` ergänzen.
 - Passwörter werden mit bcrypt (pgcrypto) gespeichert, nie im Klartext.
 - Im Code stehen nur öffentliche Werte (Project URL, Publishable key,
   Spotify Client ID). Secrets liegen nur in Supabase.
-- Joker und Bluff einer Person sieht nur die Person selbst und der Admin.
+- Guilty Pleasure und Bluff einer Person sieht nur die Person selbst und der Admin.
   Auf der Spielen-Seite erscheinen sie erst bei der Auflösung.

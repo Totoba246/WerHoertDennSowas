@@ -65,7 +65,7 @@ Vorhandene Konten und Listen bleiben dabei erhalten.
    **Konto anlegen**. Rechts erscheint der Einladungstext mit Passwort.
 4. Öffne die Anlegen-Seite in einem **privaten Fenster** (damit du als Admin
    eingeloggt bleibst) und logge dich mit dem Testkonto ein. Suchen,
-   reinhören, Songs hinzufügen, Joker und Bluff setzen.
+   reinhören, Songs hinzufügen, Guilty Pleasure und Bluff setzen.
 5. Menü **🏠 Übersicht** → **Testspiel**, verteile die Testpersonen auf zwei Teams (anklicken:
    Team 1 → Team 2 → nicht dabei) und starte. Spiel ein paar Züge durch.
    Tipp: Unter „Regeln für dieses Spiel“ die Ereigniskarte auf 100 % stellen,
@@ -89,7 +89,7 @@ Admin-Account einloggen → ganz unten **Passwort ändern**.
 3. Leg auch für dich selbst ein normales Spielerkonto an (nicht den
    Admin-Account nehmen – der Admin spielt nicht mit).
 4. Auf der **🏠 Übersicht** siehst du unter „Wer ist bereit?“, wer schon wie
-   viele Songs hat und ob Joker/Bluffs gesetzt sind – nur Zahlen, keine Titel.
+   viele Songs hat und ob Guilty Pleasure/Bluffs gesetzt sind – nur Zahlen, keine Titel.
    Ein Klick auf eine Person zeigt nach einer Sicherheitsabfrage ihre Songs
    (für Monitoring; du spielst ja selbst mit).
 5. Passwort vergessen? **Passwort neu** → neuer Einladungstext.
@@ -108,6 +108,9 @@ aktuelle Liste. Doppelte Songs in der eigenen Liste verhindert die Seite.
 4. Ablauf pro Zug: **Song ziehen** → evtl. Ereigniskarte → ▶ abspielen →
    Titel/Interpret abfragen → evtl. Person streichen oder wetten →
    Personen antippen → **Tipp abgeben** → Auflösung → **Nächster Zug**.
+   Bei **🎶 Summen**: Titel erraten → alle hören den Song und ordnen zu.
+   Nicht erraten → **✗ Titel nicht erraten** drücken: Ihr ordnet trotzdem
+   zu, aber ohne den Song zu hören, und die summende Person hält sich raus.
 5. Falsch geklickt? Bei jedem Team gibt es **Korrigieren** (Karten/Chips ±1).
 6. Seite neu geladen oder Laptop zugeklappt? Auf der Übersicht (oder unter
    🎲 Spielen) bei **Laufende Spiele** → **Fortsetzen**. Der Stand wird nach jedem Schritt
