@@ -65,7 +65,7 @@ Vorhandene Konten und Listen bleiben dabei erhalten.
    **Konto anlegen**. Rechts erscheint der Einladungstext mit Passwort.
 4. Öffne die Anlegen-Seite in einem **privaten Fenster** (damit du als Admin
    eingeloggt bleibst) und logge dich mit dem Testkonto ein. Suchen,
-   reinhören, Songs hinzufügen, Guilty Pleasure und Bluff setzen.
+   reinhören, Songs hinzufügen, Guilty Pleasure und Plot Twist setzen.
 5. Menü **🏠 Übersicht** → **Testspiel**, verteile die Testpersonen auf zwei Teams (anklicken:
    Team 1 → Team 2 → nicht dabei) und starte. Spiel ein paar Züge durch.
    Tipp: Unter „Regeln für dieses Spiel“ die Ereigniskarte auf 100 % stellen,
@@ -89,7 +89,7 @@ Admin-Account einloggen → ganz unten **Passwort ändern**.
 3. Leg auch für dich selbst ein normales Spielerkonto an (nicht den
    Admin-Account nehmen – der Admin spielt nicht mit).
 4. Auf der **🏠 Übersicht** siehst du unter „Wer ist bereit?“, wer schon wie
-   viele Songs hat und ob Guilty Pleasure/Bluffs gesetzt sind – nur Zahlen, keine Titel.
+   viele Songs hat und ob Guilty Pleasure/Plot Twists gesetzt sind – nur Zahlen, keine Titel.
    Ein Klick auf eine Person zeigt nach einer Sicherheitsabfrage ihre Songs
    (für Monitoring; du spielst ja selbst mit).
 5. Passwort vergessen? **Passwort neu** → neuer Einladungstext.

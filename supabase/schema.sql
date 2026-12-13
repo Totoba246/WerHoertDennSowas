@@ -312,7 +312,7 @@ begin
   elsif p_flag = 'bluff' then
     if (select count(*) from public.songs
          where account_id = t.id and is_bluff and id <> p_song_id) >= 2 then
-      raise exception 'Höchstens 2 Bluff-Songs. Nimm erst bei einem anderen Song den Bluff weg.';
+      raise exception 'Höchstens 2 Plot-Twist-Songs. Nimm erst bei einem anderen Song den Plot Twist weg.';
     end if;
     update public.songs set is_bluff = true, is_joker = false where id = p_song_id;
   elsif p_flag = 'none' then
@@ -427,7 +427,7 @@ end $$;
 -- 6. Spiel (alles nur für Admin)
 -- ---------------------------------------------------------------------
 
--- Alle Spieler (Test oder echt) mit ihren Songs, inkl. Guilty Pleasure/Bluff und "gespielt".
+-- Alle Spieler (Test oder echt) mit ihren Songs, inkl. Guilty Pleasure/Plot Twist und "gespielt".
 create or replace function public.game_pool(p_token text, p_is_test boolean)
 returns json
 language plpgsql security definer set search_path = public, extensions

@@ -614,7 +614,7 @@ function viewReveal() {
         h("div", { class: "muted" }, song.artist),
         h("p", {}, "Gehört: ", h("b", {}, song.owners.map(nameOf).join(" + "))),
         song.jokerOwners.length ? h("span", { class: "badge joker" }, `😳 Guilty Pleasure von ${song.jokerOwners.map(nameOf).join(", ")}`) : null,
-        song.bluffOwners.length ? h("span", { class: "badge bluff" }, `🎭 Bluff von ${song.bluffOwners.map(nameOf).join(", ")}`) : null,
+        song.bluffOwners.length ? h("span", { class: "badge bluff" }, `🔀 Plot Twist von ${song.bluffOwners.map(nameOf).join(", ")}`) : null,
       )),
     h("ul", { class: "lines" }, r.lines.map((l) => h("li", {}, l)),
       c.titleKnown ? h("li", {}, `Titel und Interpret gewusst: +${c.event === "intro" ? 2 : 1} Chip${c.event === "intro" ? "s" : ""}`) : null),

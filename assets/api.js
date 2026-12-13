@@ -254,7 +254,7 @@ export function songListView(songs) {
     h("div", { class: "meta" },
       h("b", {}, s.title,
         s.is_joker ? h("span", { class: "badge joker" }, "Guilty Pleasure") : null,
-        s.is_bluff ? h("span", { class: "badge bluff" }, "Bluff") : null,
+        s.is_bluff ? h("span", { class: "badge bluff" }, "Plot Twist") : null,
         s.played ? h("span", { class: "badge played" }, "schon gespielt") : null),
       h("small", {}, s.artist + (s.album ? " · " + s.album : ""))))));
 }

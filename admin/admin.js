@@ -132,7 +132,7 @@ function viewOverview() {
             return h("div", { class: "pstat", onclick: () => showSongs(a) },
               h("div", { class: "row" }, h("b", {}, a.display_name), h("span", { class: `badge ${ok ? "ok" : ""}` }, ok ? "bereit" : `${u}/${CONFIG.MIN_SONGS}`)),
               h("div", { class: `progress ${ok ? "done" : ""}` }, h("div", { style: `width:${Math.min(100, (u / CONFIG.MIN_SONGS) * 100)}%` })),
-              h("div", { class: "hint" }, `${a.joker_count ? "Guilty Pleasure ✓" : "Guilty Pleasure fehlt"} · Bluffs ${a.bluff_count}/2 · zuletzt da: ${fmtDate(a.last_login)}`));
+              h("div", { class: "hint" }, `${a.joker_count ? "Guilty Pleasure ✓" : "Guilty Pleasure fehlt"} · Plot Twists ${a.bluff_count}/2 · zuletzt da: ${fmtDate(a.last_login)}`));
           }))
         : h("p", { class: "empty" }, "Noch niemand eingeladen. ", h("a", { href: "#konten" }, "Jetzt Konten anlegen")),
     ),
@@ -183,7 +183,7 @@ function viewTest() {
 async function showSongs(a) {
   if (!a.is_test && !revealed.has(a.id)) {
     const ok = await confirmDialog(`Songs von ${a.display_name} ansehen?`,
-      "Du spielst selbst mit. Wenn du die Liste siehst, weißt du, welche Songs von dieser Person sind – inklusive Guilty Pleasure und Bluffs. Willst du das wirklich?",
+      "Du spielst selbst mit. Wenn du die Liste siehst, weißt du, welche Songs von dieser Person sind – inklusive Guilty Pleasure und Plot Twists. Willst du das wirklich?",
       { ok: "Ja, anzeigen", cancel: "Lieber nicht" });
     if (!ok) return;
     revealed.add(a.id);
@@ -253,7 +253,7 @@ function accountTable(list) {
   const fmt = (d) => (d ? new Date(d).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "nie");
   return h("div", { style: "overflow-x:auto" }, h("table", {},
     h("thead", {}, h("tr", {},
-      ["Name", "Benutzer", "Songs", "ungespielt", "Guilty P.", "Bluffs", "Letzter Login", ""].map((t) => h("th", {}, t)))),
+      ["Name", "Benutzer", "Songs", "ungespielt", "Guilty P.", "Plot Twists", "Letzter Login", ""].map((t) => h("th", {}, t)))),
     h("tbody", {}, list.map((a) => {
       const unplayed = a.song_count - a.played_count;
       return h("tr", {},
@@ -308,7 +308,7 @@ async function deleteAccount(a) {
 //  Testdaten: legt 7 Testspieler an (falls nicht vorhanden) und füllt
 //  ihre Listen mit bekannten Songs. Einige Songs bekommen absichtlich
 //  zwei Personen, damit die Regel „ein Song, mehrere Personen“ testbar
-//  ist. Jede Person bekommt 1 Guilty Pleasure und 1 Bluff.
+//  ist. Jede Person bekommt 1 Guilty Pleasure und 1 Plot Twist.
 // ---------------------------------------------------------------------
 function testDataTools(tests) {
   const log = h("p", { class: "hint" }, testLogText);

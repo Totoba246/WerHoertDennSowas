@@ -7,7 +7,7 @@
 //      man auf jedem Gerät immer den aktuellen Stand.
 //   3. Suchen (Edge Function "spotify-search"), probehören (Spotify-Embed,
 //      sonst Apple-Vorschau), hinzufügen (rpc "add_song").
-//   4. Markieren: Guilty Pleasure (genau 1), Bluff (bis zu 2).
+//   4. Markieren: Guilty Pleasure (genau 1), Plot Twist (bis zu 2).
 //
 //  Admin-Sonderfall: anlegen/?konto=<id> bearbeitet die Liste eines
 //  anderen Kontos (praktisch für Testkonten). Der Link kommt von der
@@ -94,14 +94,14 @@ function render() {
       h("div", { class: `progress ${done ? "done" : ""}` }, h("div", { style: `width:${Math.min(100, (unplayed / min) * 100)}%` })),
       h("p", { class: "hint" },
         `${unplayed} ungespielte Songs`, songs.length > unplayed ? ` · ${songs.length - unplayed} schon gespielt` : "",
-        ` · Guilty Pleasure: ${joker ? "gesetzt" : "fehlt noch"} · Bluffs: ${bluffs}/2`),
+        ` · Guilty Pleasure: ${joker ? "gesetzt" : "fehlt noch"} · Plot Twists: ${bluffs}/2`),
       h("details", {},
         h("summary", {}, "Wie funktioniert das?"),
         h("ul", { class: "hint" },
           h("li", {}, `Such dir mindestens ${min} Songs, die zu dir passen. Das andere Team muss später erraten, dass sie von dir sind.`),
           h("li", {}, "Mit ▶ hörst du kurz rein, damit du die richtige Version erwischst."),
           h("li", {}, "😳 Guilty Pleasure (genau einer): ein Song, den du heimlich liebst, für den du dich aber ein bisschen schämst – den niemand von dir erwarten würde. Erkennt das andere Team trotzdem, dass er von dir ist, zählt er doppelt. Er macht das Raten schwerer und die Auflösung lustiger."),
-          h("li", {}, "🎭 Bluff (bis zu zwei, freiwillig): ein Song, der wirklich von dir ist, den dir aber niemand zutrauen würde, weil er überhaupt nicht nach dir klingt. Ziel: das andere Team auf die falsche Fährte locken. Ordnet es ihn falsch zu, bekommt dein Team 1 Chip. Durchschaut es den Bluff, bekommt es selbst 1 Chip. Der Song zählt trotzdem als deiner."),
+          h("li", {}, "🔀 Plot Twist (bis zu zwei, freiwillig): ein Song, der wirklich von dir ist, den dir aber niemand zutrauen würde, weil er überhaupt nicht nach dir klingt. Ziel: das andere Team auf die falsche Fährte locken. Ordnet es ihn falsch zu, bekommt dein Team 1 Chip. Durchschaut es den Plot Twist, bekommt es selbst 1 Chip. Der Song zählt trotzdem als deiner."),
           h("li", {}, "Alles wird sofort gespeichert. Du kannst jederzeit wiederkommen und weitermachen."),
           h("li", {}, "Schon gespielte Songs kommen nicht wieder dran. Für die nächste Runde brauchst du wieder genug ungespielte."),
         ),
@@ -163,14 +163,14 @@ function songRow(s) {
     h("div", { class: "meta" },
       h("b", {}, s.title,
         s.is_joker ? h("span", { class: "badge joker" }, "Guilty Pleasure") : null,
-        s.is_bluff ? h("span", { class: "badge bluff" }, "Bluff") : null,
+        s.is_bluff ? h("span", { class: "badge bluff" }, "Plot Twist") : null,
         s.played ? h("span", { class: "badge played" }, "schon gespielt") : null),
       h("small", {}, s.artist + (s.album ? " · " + s.album : ""))),
     h("button", { class: "icon", title: "Reinhören", onclick: () => togglePreview(li, s) }, "▶"),
     h("button", { class: `icon ${s.is_joker ? "on" : ""}`, title: "Guilty Pleasure (genau einer)",
       onclick: () => setFlag(s, s.is_joker ? "none" : "joker") }, "😳"),
-    h("button", { class: `icon ${s.is_bluff ? "on" : ""}`, title: "Bluff-Song (höchstens zwei)",
-      onclick: () => setFlag(s, s.is_bluff ? "none" : "bluff") }, "🎭"),
+    h("button", { class: `icon ${s.is_bluff ? "on" : ""}`, title: "Plot-Twist-Song (höchstens zwei)",
+      onclick: () => setFlag(s, s.is_bluff ? "none" : "bluff") }, "🔀"),
     h("button", { class: "icon", title: "Entfernen", onclick: async () => {
       if (!(await confirmDialog("Song entfernen?", `„${s.title}“ aus der Liste entfernen?`, { ok: "Entfernen", danger: true }))) return;
       act(async () => { songs = await rpc("remove_song", params({ p_song_id: s.id })); render(); });
@@ -180,6 +180,11 @@ function songRow(s) {
 }
 
 function setFlag(s, flag) {
+  // Vorab prüfen, damit die Meldung den aktuellen Namen trägt (die Datenbank prüft trotzdem).
+  if (flag === "bluff" && songs.filter((x) => x.is_bluff).length >= 2) {
+    toast("Höchstens 2 Plot Twists. Nimm erst bei einem anderen Song den Plot Twist weg.", "error");
+    return;
+  }
   act(async () => {
     songs = await rpc("set_song_flag", params({ p_song_id: s.id, p_flag: flag }));
     render();

@@ -73,7 +73,7 @@ export function pickSong(pool, opponentIds, playedNow = new Set(), rng = Math.ra
   return { ...describeSong(pool, opponentIds, song.spotify_id), pickedFrom: person.id };
 }
 
-// Alle Besitzer (im Gegnerteam) eines Songs, plus Guilty-Pleasure-/Bluff-Infos.
+// Alle Besitzer (im Gegnerteam) eines Songs, plus Guilty-Pleasure-/Plot-Twist-Infos.
 export function describeSong(pool, opponentIds, spotifyId) {
   const owners = [];
   let base = null, jokerOwners = [], bluffOwners = [];
@@ -108,7 +108,7 @@ export function strikeOption(opponentIds, owners, struck, rng = Math.random) {
 //  owners:      wem der Song (im Gegnerteam) gehört
 //  guessIds:    wen das Team genannt hat (eine oder mehrere Personen)
 //  jokerOwners: bei wem der Song als Guilty Pleasure markiert ist
-//  isBluff:     Song ist bei einem Besitzer Bluff-Song
+//  isBluff:     Song ist bei einem Besitzer Plot-Twist-Song
 //  bet:         gesetzte Chips (0 = keine Wette)
 //  geheimUnanimous: bei Geheimabstimmung, ob alle dasselbe getippt haben
 // Regel: Jede genannte Person, der der Song gehört, bringt 1 Karte
@@ -133,8 +133,8 @@ export function evaluateGuess({ owners, guessIds, jokerOwners = [], isBluff = fa
     lines.push("Falsch zugeordnet: keine Karte");
   }
   if (isBluff) {
-    if (correct) { guessChips += 1; lines.push("Bluff durchschaut: +1 Chip"); }
-    else { otherChips += 1; lines.push("Auf den Bluff reingefallen: +1 Chip für das andere Team"); }
+    if (correct) { guessChips += 1; lines.push("Plot Twist durchschaut: +1 Chip"); }
+    else { otherChips += 1; lines.push("Auf den Plot Twist reingefallen: +1 Chip für das andere Team"); }
   }
   if (bet > 0) {
     if (correct) { guessChips += bet; lines.push(`Wette gewonnen: +${bet} Chips`); }
