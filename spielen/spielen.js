@@ -586,11 +586,11 @@ async function submitGuess() {
   const g = st().teamsState[gi], o = st().teamsState[oi];
   g.cards += res.cards;
   g.chips = Math.max(0, g.chips + res.guessChips);
-  o.chips += res.otherChips;
+  o.cards += res.otherCards;
   c.result = res;
   c.phase = "reveal";
   st().playedNow.push(c.song.spotify_id);
-  logHistory(`${game.teams[gi].name} tippt ${c.guess.map(nameOf).join(" + ")} für „${c.song.title}“ (${c.song.owners.map(nameOf).join(" + ")}): ${res.correct ? "richtig" : "falsch"}, +${res.cards} Karte(n)`);
+  logHistory(`${game.teams[gi].name} tippt ${c.guess.map(nameOf).join(" + ")} für „${c.song.title}“ (${c.song.owners.map(nameOf).join(" + ")}): ${res.correct ? "richtig" : "falsch"}, +${res.cards} Karte(n)${res.otherCards ? `; Plot Twist: +${res.otherCards} Karte für ${game.teams[oi].name}` : ""}`);
   checkWinner();
   // In der Datenbank für alle Besitzer als gespielt markieren …
   await rpc("game_mark_played", { p_game_id: game.id, p_spotify_id: c.song.spotify_id, p_is_test: game.is_test });

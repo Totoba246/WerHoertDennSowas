@@ -104,6 +104,14 @@ export function strikeOption(opponentIds, owners, struck, rng = Math.random) {
   return wrong[Math.floor(rng() * wrong.length)];
 }
 
+// Plot Twists: höchstens einer pro PLOT_TWIST_EVERY Songs in der Liste
+// (mindestens einer). Bei 15 Songs also 2, bei 21 Songs 3.
+// Die Datenbank (set_song_flag) prüft dieselbe Grenze – Zahl dort mit ändern.
+export const PLOT_TWIST_EVERY = 7;
+export function maxPlotTwists(songCount) {
+  return Math.max(1, Math.floor(songCount / PLOT_TWIST_EVERY));
+}
+
 // Wertet einen Tipp aus.
 //  owners:      wem der Song (im Gegnerteam) gehört
 //  guessIds:    wen das Team genannt hat (eine oder mehrere Personen)
@@ -114,13 +122,15 @@ export function strikeOption(opponentIds, owners, struck, rng = Math.random) {
 // Regel: Jede genannte Person, der der Song gehört, bringt 1 Karte
 // (2 Karten, wenn es ihr Guilty Pleasure ist). Ist auch nur eine
 // genannte Person falsch, gibt es gar nichts.
-// Ergebnis: { correct, cards, guessChips, otherChips, lines:[Text] }
+// Plot Twist: durchschaut → ratendes Team +1 Chip; nicht durchschaut →
+// das Team, dem der Song gehört, bekommt 1 Karte.
+// Ergebnis: { correct, cards, guessChips, otherCards, lines:[Text] }
 export function evaluateGuess({ owners, guessIds, jokerOwners = [], isBluff = false, bet = 0, geheimUnanimous = false }) {
   const lines = [];
   const guess = [...new Set(guessIds)];
   const correct = guess.length > 0 && guess.every((g) => owners.includes(g));
 
-  let cards = 0, guessChips = 0, otherChips = 0;
+  let cards = 0, guessChips = 0, otherCards = 0;
   if (correct) {
     cards = guess.length;
     lines.push(guess.length > 1 ? `${guess.length} richtige Personen genannt: +${guess.length} Karten` : "Richtig zugeordnet: +1 Karte");
@@ -134,14 +144,14 @@ export function evaluateGuess({ owners, guessIds, jokerOwners = [], isBluff = fa
   }
   if (isBluff) {
     if (correct) { guessChips += 1; lines.push("Plot Twist durchschaut: +1 Chip"); }
-    else { otherChips += 1; lines.push("Auf den Plot Twist reingefallen: +1 Chip für das andere Team"); }
+    else { otherCards += 1; lines.push("Auf den Plot Twist reingefallen: +1 Karte für das andere Team"); }
   }
   if (bet > 0) {
     if (correct) { guessChips += bet; lines.push(`Wette gewonnen: +${bet} Chips`); }
     else { guessChips -= bet; lines.push(`Wette verloren: −${bet} Chips`); }
   }
   if (geheimUnanimous && correct) { guessChips += 1; lines.push("Geheimabstimmung einstimmig: +1 Chip"); }
-  return { correct, cards, guessChips, otherChips, lines };
+  return { correct, cards, guessChips, otherCards, lines };
 }
 
 export function shuffle(arr, rng = Math.random) {

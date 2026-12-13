@@ -17,6 +17,7 @@ import {
   modal, confirmDialog, songListView,
 } from "../assets/api.js";
 import { TEST_PLAYERS, TEST_SONG_QUERIES } from "./testdata.js";
+import { maxPlotTwists } from "../spielen/logic.js";
 
 const app = document.getElementById("app");
 const userbar = document.getElementById("userbar");
@@ -132,7 +133,7 @@ function viewOverview() {
             return h("div", { class: "pstat", onclick: () => showSongs(a) },
               h("div", { class: "row" }, h("b", {}, a.display_name), h("span", { class: `badge ${ok ? "ok" : ""}` }, ok ? "bereit" : `${u}/${CONFIG.MIN_SONGS}`)),
               h("div", { class: `progress ${ok ? "done" : ""}` }, h("div", { style: `width:${Math.min(100, (u / CONFIG.MIN_SONGS) * 100)}%` })),
-              h("div", { class: "hint" }, `${a.joker_count ? "Guilty Pleasure ✓" : "Guilty Pleasure fehlt"} · Plot Twists ${a.bluff_count}/2 · zuletzt da: ${fmtDate(a.last_login)}`));
+              h("div", { class: "hint" }, `${a.joker_count ? "Guilty Pleasure ✓" : "Guilty Pleasure fehlt"} · Plot Twists ${a.bluff_count}/${maxPlotTwists(a.song_count)} · zuletzt da: ${fmtDate(a.last_login)}`));
           }))
         : h("p", { class: "empty" }, "Noch niemand eingeladen. ", h("a", { href: "#konten" }, "Jetzt Konten anlegen")),
     ),

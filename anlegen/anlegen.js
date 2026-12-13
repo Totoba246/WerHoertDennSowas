@@ -7,13 +7,14 @@
 //      man auf jedem Gerät immer den aktuellen Stand.
 //   3. Suchen (Edge Function "spotify-search"), probehören (Spotify-Embed,
 //      sonst Apple-Vorschau), hinzufügen (rpc "add_song").
-//   4. Markieren: Guilty Pleasure (genau 1), Plot Twist (bis zu 2).
+//   4. Markieren: Guilty Pleasure (genau 1), Plot Twist (1 pro 7 Songs, siehe logic.js).
 //
 //  Admin-Sonderfall: anlegen/?konto=<id> bearbeitet die Liste eines
 //  anderen Kontos (praktisch für Testkonten). Der Link kommt von der
 //  Admin-Seite.
 // =====================================================================
 import { CONFIG } from "../assets/config.js";
+import { PLOT_TWIST_EVERY, maxPlotTwists } from "../spielen/logic.js";
 import {
   rpc, h, fill, toast, currentAccount, renderLogin, renderUserBar, searchSpotify, applePreview, confirmDialog,
 } from "../assets/api.js";
@@ -72,6 +73,7 @@ function render() {
   const done = unplayed >= min;
   const joker = songs.find((s) => s.is_joker);
   const bluffs = songs.filter((s) => s.is_bluff).length;
+  const maxBluffs = maxPlotTwists(songs.length);
 
   const q = h("input", { type: "search", placeholder: "Titel und/oder Interpret, z. B. „Mr. Brightside Killers“", autocomplete: "off" });
   q.value = lastQuery;
@@ -94,14 +96,15 @@ function render() {
       h("div", { class: `progress ${done ? "done" : ""}` }, h("div", { style: `width:${Math.min(100, (unplayed / min) * 100)}%` })),
       h("p", { class: "hint" },
         `${unplayed} ungespielte Songs`, songs.length > unplayed ? ` · ${songs.length - unplayed} schon gespielt` : "",
-        ` · Guilty Pleasure: ${joker ? "gesetzt" : "fehlt noch"} · Plot Twists: ${bluffs}/2`),
+        ` · Guilty Pleasure: ${joker ? "gesetzt" : "fehlt noch"} · Plot Twists: ${bluffs}/${maxBluffs}`,
+        bluffs > maxBluffs ? h("b", { style: "color:var(--bad, #ff5f6d)" }, ` – zu viele für ${songs.length} Songs, bitte bei einem den Plot Twist wegnehmen`) : null),
       h("details", {},
         h("summary", {}, "Wie funktioniert das?"),
         h("ul", { class: "hint" },
           h("li", {}, `Such dir mindestens ${min} Songs, die zu dir passen. Das andere Team muss später erraten, dass sie von dir sind.`),
           h("li", {}, "Mit ▶ hörst du kurz rein, damit du die richtige Version erwischst."),
           h("li", {}, "😳 Guilty Pleasure (genau einer): ein Song, den du heimlich liebst, für den du dich aber ein bisschen schämst – den niemand von dir erwarten würde. Erkennt das andere Team trotzdem, dass er von dir ist, zählt er doppelt. Er macht das Raten schwerer und die Auflösung lustiger."),
-          h("li", {}, "🔀 Plot Twist (bis zu zwei, freiwillig): ein Song, der wirklich von dir ist, den dir aber niemand zutrauen würde, weil er überhaupt nicht nach dir klingt. Ziel: das andere Team auf die falsche Fährte locken. Ordnet es ihn falsch zu, bekommt dein Team 1 Chip. Durchschaut es den Plot Twist, bekommt es selbst 1 Chip. Der Song zählt trotzdem als deiner."),
+          h("li", {}, `🔀 Plot Twist (freiwillig, 1 pro ${PLOT_TWIST_EVERY} Songs in deiner Liste, bei ${CONFIG.MIN_SONGS} Songs also ${maxPlotTwists(CONFIG.MIN_SONGS)}): ein Song, den du wirklich magst, den dir aber niemand zutrauen würde, weil er überhaupt nicht nach dir klingt. Ziel: das andere Team auf die falsche Fährte locken. Ordnet es ihn falsch zu, bekommt dein Team 1 Karte. Durchschaut es den Plot Twist, bekommt es die Karte und zusätzlich 1 Chip.`),
           h("li", {}, "Alles wird sofort gespeichert. Du kannst jederzeit wiederkommen und weitermachen."),
           h("li", {}, "Schon gespielte Songs kommen nicht wieder dran. Für die nächste Runde brauchst du wieder genug ungespielte."),
         ),
@@ -169,7 +172,7 @@ function songRow(s) {
     h("button", { class: "icon", title: "Reinhören", onclick: () => togglePreview(li, s) }, "▶"),
     h("button", { class: `icon ${s.is_joker ? "on" : ""}`, title: "Guilty Pleasure (genau einer)",
       onclick: () => setFlag(s, s.is_joker ? "none" : "joker") }, "😳"),
-    h("button", { class: `icon ${s.is_bluff ? "on" : ""}`, title: "Plot-Twist-Song (höchstens zwei)",
+    h("button", { class: `icon ${s.is_bluff ? "on" : ""}`, title: "Plot Twist (1 pro 7 Songs)",
       onclick: () => setFlag(s, s.is_bluff ? "none" : "bluff") }, "🔀"),
     h("button", { class: "icon", title: "Entfernen", onclick: async () => {
       if (!(await confirmDialog("Song entfernen?", `„${s.title}“ aus der Liste entfernen?`, { ok: "Entfernen", danger: true }))) return;
@@ -181,8 +184,9 @@ function songRow(s) {
 
 function setFlag(s, flag) {
   // Vorab prüfen, damit die Meldung den aktuellen Namen trägt (die Datenbank prüft trotzdem).
-  if (flag === "bluff" && songs.filter((x) => x.is_bluff).length >= 2) {
-    toast("Höchstens 2 Plot Twists. Nimm erst bei einem anderen Song den Plot Twist weg.", "error");
+  const maxB = maxPlotTwists(songs.length);
+  if (flag === "bluff" && songs.filter((x) => x.is_bluff).length >= maxB) {
+    toast(`Bei ${songs.length} Songs sind höchstens ${maxB} Plot Twist${maxB > 1 ? "s" : ""} erlaubt (1 pro ${PLOT_TWIST_EVERY} Songs). Nimm erst bei einem anderen den Plot Twist weg oder füge mehr Songs hinzu.`, "error");
     return;
   }
   act(async () => {

@@ -52,6 +52,12 @@ Vorhandene Konten und Listen bleiben dabei erhalten.
 3. Nach 1 bis 2 Minuten ist die Seite da:
    <https://totoba246.github.io/WerHoertDennSowas/>
 
+### Update 13.12.2026 (nur wenn die Datenbank schon vorher eingerichtet war)
+
+Datei `supabase/updates/2026-12-13_plot_twist.sql` öffnen, alles kopieren,
+in Supabase → **SQL Editor** einfügen und **Run** drücken. Ohne dieses Update
+erlaubt die Datenbank weiterhin höchstens 2 Plot Twists, auch bei langen Listen.
+
 ## 4. Alles allein testen
 
 1. Öffne <https://totoba246.github.io/WerHoertDennSowas/admin/> und logge dich

@@ -36,10 +36,9 @@ begin
   sid := (r->0->>'id')::uuid; r := set_song_flag(anna, sid, 'joker');
   sid := (r->1->>'id')::uuid; r := set_song_flag(anna, sid, 'joker');
   if (select count(*) from json_array_elements(r) e where (e->>'is_joker')::bool) <> 1 then raise exception 'FEHLER Joker'; end if;
-  -- Plot Twist: höchstens 2
+  -- Plot Twist: 1 pro 7 Songs, mindestens 1 (bei 3 Songs also genau 1)
   r := set_song_flag(anna, (r->0->>'id')::uuid, 'bluff');
-  r := set_song_flag(anna, (r->2->>'id')::uuid, 'bluff');
-  begin perform set_song_flag(anna, (r->1->>'id')::uuid, 'bluff'); raise exception 'FEHLER 3 Plot Twists';
+  begin perform set_song_flag(anna, (r->2->>'id')::uuid, 'bluff'); raise exception 'FEHLER 2 Plot Twists bei 3 Songs';
   exception when raise_exception then if sqlerrm like 'FEHLER%' then raise; end if; end;
 
   -- Fremde Liste nur als Admin

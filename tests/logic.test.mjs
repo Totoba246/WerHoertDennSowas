@@ -1,7 +1,7 @@
 // Tests für die Spielregeln. Ausführen mit:  node tests/logic.test.mjs
 import assert from "node:assert/strict";
 import {
-  evaluateGuess, pickSong, describeSong, strikeOption, drawEvent, mergeSettings,
+  evaluateGuess, pickSong, describeSong, strikeOption, drawEvent, mergeSettings, maxPlotTwists,
 } from "../spielen/logic.js";
 
 let n = 0;
@@ -49,9 +49,9 @@ test("Guilty Pleasure zählt doppelt, nur bei der Person, die ihn markiert hat",
 });
 test("Bluff: Chip für das richtige Team", () => {
   const ok = evaluateGuess({ owners: ["ben"], guessIds: ["ben"], isBluff: true });
-  assert.equal(ok.guessChips, 1); assert.equal(ok.otherChips, 0);
+  assert.equal(ok.guessChips, 1); assert.equal(ok.otherCards, 0); assert.equal(ok.cards, 1);
   const bad = evaluateGuess({ owners: ["ben"], guessIds: ["anna"], isBluff: true });
-  assert.equal(bad.guessChips, 0); assert.equal(bad.otherChips, 1);
+  assert.equal(bad.guessChips, 0); assert.equal(bad.otherCards, 1); assert.equal(bad.cards, 0);
 });
 test("Wette", () => {
   assert.equal(evaluateGuess({ owners: ["anna"], guessIds: ["anna"], bet: 3 }).guessChips, 3);
@@ -89,6 +89,12 @@ test("drawEvent respektiert Wahrscheinlichkeit und Schalter", () => {
   for (let i = 0; i < 50; i++) assert.equal(drawEvent(s), null);
   const all = mergeSettings({ eventChance: 100, events: { pantomime: false, summen: false, intro: false, einwort: true, geheim: false } });
   for (let i = 0; i < 50; i++) assert.equal(drawEvent(all), "einwort");
+});
+
+test("Plot Twists: 1 pro 7 Songs, mindestens 1", () => {
+  assert.equal(maxPlotTwists(0), 1); assert.equal(maxPlotTwists(13), 1);
+  assert.equal(maxPlotTwists(14), 2); assert.equal(maxPlotTwists(15), 2);
+  assert.equal(maxPlotTwists(21), 3); assert.equal(maxPlotTwists(28), 4);
 });
 
 console.log(`\nAlle ${n} Regel-Tests OK`);

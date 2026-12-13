@@ -78,9 +78,12 @@ Alle Regeln, die Karten und Chips verteilen, stehen in `spielen/logic.js`:
 - `strikeOption` streicht eine falsche Person; es bleiben immer mindestens 2.
 - `evaluateGuess` wertet den Tipp aus: jede genannte Person, der der Song
   gehört → 1 Karte (2, wenn es ihr Guilty Pleasure ist). Ist auch nur eine
-  genannte Person falsch → gar nichts. Plot Twist gibt
-  1 Chip an das Team, das richtig lag (bzw. an das Plot-Twist-Team). Wette:
-  gewonnen +Einsatz, verloren −Einsatz.
+  genannte Person falsch → gar nichts. Plot Twist: durchschaut → ratendes
+  Team +1 Chip; nicht durchschaut → das Team, dem der Song gehört, +1 Karte
+  (`otherCards`). Wette: gewonnen +Einsatz, verloren −Einsatz.
+- `maxPlotTwists(anzahlSongs)`: 1 Plot Twist pro 7 Songs, mindestens 1
+  (`PLOT_TWIST_EVERY`). Dieselbe Grenze prüft `set_song_flag` in der
+  Datenbank; wer die Zahl ändert, muss beide Stellen ändern.
 
 Ereigniskarten mit Zeit (`viewTimed` in `spielen.js`): Pantomime nicht
 geschafft → keine Karte, Song zurück in den Stapel. Summen nicht erraten →
@@ -91,6 +94,15 @@ hören den Song, dann zuordnen.
 Neue Ereigniskarte? In `EVENT_CARDS` (logic.js) eintragen und in
 `DEFAULT_SETTINGS.events` einen Schalter ergänzen. Braucht sie eigenes
 Verhalten, in `spielen.js` bei `viewGuess`/`viewTimed` ergänzen.
+
+## Datenbank-Updates
+
+Ändert sich eine Datenbank-Funktion, liegt in `supabase/updates/` eine kleine
+Datei mit Datum. Die einmal komplett in Supabase → **SQL Editor** einfügen und
+**Run** drücken. `schema.sql` ist immer schon auf dem neuesten Stand (für eine
+frische Einrichtung reicht also `schema.sql` allein).
+
+- `2026-12-13_plot_twist.sql`: Plot-Twist-Grenze 1 pro 7 Songs statt fest 2.
 
 ## Fehlersuche
 
