@@ -8,7 +8,7 @@
 //  prepare() einen Fehler und das Spiel läuft mit dem normalen Song weiter.
 // =====================================================================
 import { applePreview } from "../assets/api.js";
-import { reverseChannels, splitVocals, normalize } from "./dsp.js";
+import { reverseChannels, splitVocals, normalize, pitchShift } from "./dsp.js";
 
 let ctx = null;
 function audioCtx() {
@@ -54,12 +54,18 @@ export async function prepare(song, effect, distorter) {
   let buffer = src;
   if (effect === "rueckwaerts") {
     buffer = toBuffer(reverseChannels(chans), src.sampleRate);
-  } else if (["instrumental", "gesang", "gesangverzerrt"].includes(effect)) {
+  } else if (effect === "instrumental") {
     if (chans.length < 2) throw new Error("Die Hörprobe ist mono, Gesang und Musik lassen sich nicht trennen.");
-    const { vocals, instL, instR } = splitVocals(chans[0], chans[1], src.sampleRate);
-    buffer = effect === "instrumental"
-      ? toBuffer(normalize([instL, instR]), src.sampleRate)
-      : toBuffer(normalize([vocals, vocals]), src.sampleRate);
+    // Kräftiger als die Standardwerte: alles, was links und rechts ähnlich
+    // klingt, fliegt raus (zwischen 120 Hz und 12 kHz). Bass bleibt.
+    const { instL, instR } = splitVocals(chans[0], chans[1], src.sampleRate, { sharpness: 1, lowHz: 120, highHz: 12000 });
+    buffer = toBuffer(normalize([instL, instR]), src.sampleRate);
+  }
+  // Verzerrer mit anderer Tonhöhe (Tempo bleibt gleich)
+  const PITCH = { hoch: 1.9, tief: 0.55, baby: 1.55, kaktus: 2.3 };
+  if (PITCH[distorter]) {
+    const cur = Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i));
+    buffer = toBuffer(pitchShift(cur, PITCH[distorter]), src.sampleRate);
   }
   const rate = effect === "schneller" ? 1.6 : effect === "langsamer" ? 0.6 : 1;
   return new FilterSound(buffer, rate, distorter);
@@ -110,21 +116,18 @@ function buildDistorter(c, input, id, keep) {
   const ring = (freq) => { const g = gain(0); osc("sine", freq).connect(g.gain); input.connect(g); return g; };
 
   switch (id) {
-    case "roboter": { const r = ring(55); const d = c.createDelay(); d.delayTime.value = 0.012; keep.push(d);
-      const fb = gain(0.5); r.connect(d); d.connect(fb); fb.connect(d); const m = gain(1); r.connect(m); d.connect(m); return m; }
     case "alien": return ring(420);
-    case "telefon": { const hp = filter("highpass", 500); const lp = filter("lowpass", 2600); const sh = shaper(8);
-      input.connect(hp); hp.connect(lp); lp.connect(sh); const g = gain(0.6); sh.connect(g); return g; }
-    case "unterwasser": { const lp = filter("lowpass", 450, 6); const lfo = osc("sine", 0.7); const depth = gain(250);
-      lfo.connect(depth); depth.connect(lp.frequency); input.connect(lp); return lp; }
-    case "megafon": { const bp = filter("bandpass", 1500, 0.8); const sh = shaper(40); input.connect(bp); bp.connect(sh);
-      const g = gain(0.5); sh.connect(g); return g; }
     case "wackel": { // Tonhöhe schwankt wie bei einer leiernden Kassette
       const d = c.createDelay(); d.delayTime.value = 0.03; keep.push(d);
       const lfo = osc("sine", 4.5); const depth = gain(0.012); lfo.connect(depth); depth.connect(d.delayTime);
       input.connect(d); return d; }
-    case "halle": { const d = c.createDelay(1); d.delayTime.value = 0.28; keep.push(d); const fb = gain(0.62); const lp = filter("lowpass", 2500);
-      const m = gain(0.8); input.connect(m); input.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(m); return m; }
+    case "baby": { // höher (schon vorbereitet) + leichtes Zittern
+      const d = c.createDelay(); d.delayTime.value = 0.01; keep.push(d);
+      const lfo = osc("sine", 6); const depth = gain(0.0015); lfo.connect(depth); depth.connect(d.delayTime);
+      const lp = filter("lowpass", 6000); input.connect(d); d.connect(lp); return lp; }
+    case "kaktus": { // ganz hoch (schon vorbereitet) + blecherner Spielzeug-Lautsprecher
+      const hp = filter("highpass", 700); const lp = filter("lowpass", 4500); const sh = shaper(6);
+      input.connect(hp); hp.connect(lp); lp.connect(sh); const g = gain(0.7); sh.connect(g); return g; }
     default: return input;
   }
 }

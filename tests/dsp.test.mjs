@@ -1,6 +1,6 @@
 // Tests für die Audio-Filter (node tests/dsp.test.mjs)
 import assert from "node:assert/strict";
-import { reverseChannels, splitVocals, normalize } from "../spielen/dsp.js";
+import { reverseChannels, splitVocals, normalize, pitchShift, timeStretch } from "../spielen/dsp.js";
 
 let n = 0;
 const test = (name, fn) => { fn(); n++; console.log("ok -", name); };
@@ -42,6 +42,20 @@ test("Mitte (Gesang) und Seite (Musik) werden getrennt", () => {
 test("normalize hebt leise Signale an", () => {
   const [a] = normalize([Float32Array.from([0.1, -0.2])], 0.8);
   assert.ok(Math.abs(a[1] + 0.8) < 1e-6);
+});
+
+test("Tonhöhe: höher und tiefer bei gleicher Länge", () => {
+  const t = tone(440, 2);
+  const t0 = Date.now();
+  const [up] = pitchShift([t], 2);
+  const [down] = pitchShift([t], 0.5);
+  console.log(`   (2 s Mono hoch+runter in ${Date.now() - t0} ms)`);
+  assert.equal(up.length, t.length); assert.equal(down.length, t.length);
+  assert.ok(level(up, 880) > 0.3, "880 Hz nach oben " + level(up, 880));
+  assert.ok(level(up, 440) < 0.05, "440 Hz weg " + level(up, 440));
+  assert.ok(level(down, 220) > 0.3, "220 Hz nach unten " + level(down, 220));
+  const [long] = timeStretch([t], 1.5);
+  assert.equal(long.length, Math.floor(t.length * 1.5));
 });
 
 console.log(`\nAlle ${n} Filter-Tests OK`);

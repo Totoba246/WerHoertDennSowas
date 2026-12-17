@@ -124,8 +124,10 @@ aktuelle Liste. Doppelte Songs in der eigenen Liste verhindert die Seite.
    Bei **🎶 Summen**: Titel erraten → alle hören den Song und ordnen zu.
    Nicht erraten → **✗ Titel nicht erraten** drücken: Ihr ordnet trotzdem
    zu, aber ohne den Song zu hören, und die summende Person hält sich raus.
+   Bei **🎤 Singen** wie bei Pantomime: Titel kurz anzeigen, die Person singt,
+   ohne den Song zu hören. Nicht geschafft → Song zurück in den Stapel.
    Bei **Filterkarten** (⏪ Rückwärts, ⏩ Turbo, 🐌 Zeitlupe, 🤖 Stimmverzerrer,
-   🎸 Nur Instrumental, 🎤 Nur Gesang, 👽 Gesang + Verzerrer): Der normale Player
+   🎸 Wenig Gesang): Der normale Player
    ist versteckt, stattdessen **▶ Mit Filter abspielen**. Das ist die
    30-Sekunden-Hörprobe von Apple, im Browser verfremdet. In der Auflösung läuft
    der Song normal. Klappt ein Filter nicht, erscheint **Normal weiterspielen**.

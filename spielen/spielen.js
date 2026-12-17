@@ -8,7 +8,7 @@
 //  Ablauf eines Zugs (state.current.phase):
 //   idle   → "Song ziehen": evtl. Ereigniskarte, Song auswählen
 //   event  → Ereigniskarte anzeigen
-//   timed  → Pantomime/Summen mit Zeit; Pantomime nur bei Erfolg weiter zu "guess",
+//   timed  → Pantomime/Singen/Summen mit Zeit; Pantomime und Singen nur bei Erfolg weiter zu "guess",
 //            Summen auch ohne Erfolg (dann "hummedOnly": Song bleibt stumm)
 //   guess  → hören, Titel/Interpret, Chips (streichen, wetten), Tipp
 //   reveal → Auflösung, Punkte verteilen, Song als gespielt speichern
@@ -140,13 +140,13 @@ async function renderSetup() {
   const rules = h("div", {},
     h("div", { class: "grid2" },
       num("targetCards", "Zielanzahl Karten (beide Teams)", 1, 50),
-      num("eventSeconds", "Zeit für Pantomime und Summen (s)", 5, 300),
+      num("eventSeconds", "Zeit für Pantomime, Singen, Summen (s)", 5, 300),
       num("introSeconds", "Länge des Intros (s)", 1, 30),
       num("startChips", "Startchips je Team", 0, 20),
       num("maxBet", "Höchster Wett-Einsatz (Chips)", 0, 20),
     ),
     h("h3", {}, "Ereigniskarten: Wahrscheinlichkeit pro Zug"),
-    h("p", { class: "hint" }, "0 % = Karte kommt nie. Der Rest bis 100 % sind normale Züge ohne Karte. Filterkarten (⏪ bis 👽) spielen die 30-Sekunden-Hörprobe verfremdet ab."),
+    h("p", { class: "hint" }, "0 % = Karte kommt nie. Der Rest bis 100 % sind normale Züge ohne Karte. Filterkarten (⏪ ⏩ 🐌 🤖 🎸) spielen die 30-Sekunden-Hörprobe verfremdet ab."),
     eventWeightsTable(s),
     h("h3", {}, "📖 Anekdoten"),
     h("div", { class: "row" },
@@ -390,7 +390,7 @@ async function drawTurn() {
     phase: event ? "event" : "guess",
     event, song,
     titleAnswered: false, struck: [], bet: 0, guess: [], geheim: false, noChips: false,
-    distorter: ["verzerrer", "gesangverzerrt"].includes(event) ? pickDistorter() : null,
+    distorter: event === "verzerrer" ? pickDistorter() : null,
   };
   try { await player.load(song.spotify_id); } catch (e) { toast("Player: " + e.message, "error"); }
   await save();
@@ -412,20 +412,25 @@ function viewEvent() {
   );
 }
 
-// ---- timed: Pantomime / Summen --------------------------------------
+// ---- timed: Pantomime / Singen / Summen ------------------------------
+// Pantomime und Singen (showTitle): Titel kurz anzeigen, nicht geschafft = Song zurück.
+// Summen: Song über Kopfhörer, nicht geschafft = ohne Hören zuordnen.
 function viewTimed() {
   const c = cur();
-  const isPanto = c.event === "pantomime";
+  const card = cardOf(c);
+  const isPanto = !!card.showTitle;
   const timerEl = h("div", { class: "timer" }, game.settings.eventSeconds);
   const startBtn = h("button", { class: "secondary big", onclick: () => {
     startBtn.disabled = true;
     startTimer(timerEl, game.settings.eventSeconds);
   } }, "⏱ Zeit starten");
   return h("div", {},
-    h("h2", {}, isPanto ? "🤹 Pantomime" : "🎶 Summen"),
+    h("h2", {}, `${card.icon} ${card.name}`),
     isPanto
       ? h("div", {},
-          h("p", {}, "Nur die darstellende Person schaut hin. Alle anderen: wegschauen!"),
+          h("p", {}, c.event === "singen"
+            ? "Nur die singende Person schaut hin. Alle anderen: wegschauen! Der Song wird nicht abgespielt."
+            : "Nur die darstellende Person schaut hin. Alle anderen: wegschauen!"),
           h("button", { class: "big", onclick: () => showTitleOverlay(c.song) }, `👁 Titel ${game.settings.titleShowSeconds} s anzeigen`))
       : h("div", {},
           h("p", {}, "Kopfhörer einstecken (nur die summende Person hört). Dann oben ▶ drücken."),

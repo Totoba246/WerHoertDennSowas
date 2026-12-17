@@ -18,6 +18,10 @@ export const EVENT_CARDS = [
     timed: true, headphones: true,
   },
   {
+    id: "singen", name: "Singen", icon: "🎤", timed: true, showTitle: true,
+    text: "Eine Person aus eurem Team lässt sich den Titel kurz anzeigen (alle anderen schauen weg) und singt den Song, ohne ihn zu hören. Kennt sie ihn nicht, wird frei erfunden. Nur den Titel singen gilt nicht. Nur wenn ihr den Titel in der Zeit erratet, dürft ihr zuordnen.",
+  },
+  {
     id: "intro", name: "Intro", icon: "⏱️",
     text: "Für Titel und Interpret zählen nur die ersten Sekunden. Wer es dann schon weiß, bekommt 2 Chips statt 1. Danach läuft der Song normal weiter.",
   },
@@ -45,31 +49,22 @@ export const EVENT_CARDS = [
   },
   {
     id: "verzerrer", name: "Stimmverzerrer", icon: "🤖", filter: true, titleChips: 2,
-    text: "Der Song läuft durch einen zufälligen Verzerrer. Welcher es ist, verrät die Auflösung.",
+    text: "Der Song läuft durch einen zufälligen Verzerrer, z. B. viel höher, viel tiefer oder wie ein Quietsch-Spielzeug. Welcher es ist, verrät die Auflösung.",
   },
   {
-    id: "instrumental", name: "Nur Instrumental", icon: "🎸", filter: true, titleChips: 2,
-    text: "Der Gesang wird so gut es geht herausgefiltert. Ihr hört (fast) nur die Musik.",
-  },
-  {
-    id: "gesang", name: "Nur Gesang", icon: "🎤", filter: true, titleChips: 2,
-    text: "Die Musik wird so gut es geht herausgefiltert. Ihr hört (fast) nur die Stimme.",
-  },
-  {
-    id: "gesangverzerrt", name: "Gesang + Verzerrer", icon: "👽", filter: true, titleChips: 2,
-    text: "Nur die Stimme, und die läuft auch noch durch einen zufälligen Verzerrer. Viel Glück!",
+    id: "instrumental", name: "Wenig Gesang", icon: "🎸", filter: true, titleChips: 2,
+    text: "Der Gesang wird so gut es geht herausgefiltert. Je nach Song hört man noch etwas davon.",
   },
 ];
 
 // Verzerrer für „Stimmverzerrer“ und „Gesang + Verzerrer“. Einer wird zufällig gezogen.
 export const DISTORTERS = [
-  { id: "roboter", name: "Roboter" },
+  { id: "hoch", name: "Viel höher" },
+  { id: "tief", name: "Viel tiefer" },
+  { id: "baby", name: "Baby" },
+  { id: "kaktus", name: "Quietsch-Kaktus" },
   { id: "alien", name: "Alien" },
-  { id: "telefon", name: "Altes Telefon" },
-  { id: "unterwasser", name: "Unterwasser" },
-  { id: "megafon", name: "Megafon" },
   { id: "wackel", name: "Wackelkassette" },
-  { id: "halle", name: "Riesenhalle" },
 ];
 
 export const DEFAULT_SETTINGS = {
@@ -77,10 +72,10 @@ export const DEFAULT_SETTINGS = {
   // Wahrscheinlichkeit pro Zug in Prozent, je Ereigniskarte. 0 = Karte aus.
   // Der Rest bis 100 % ist „keine Ereigniskarte“.
   eventWeights: {
-    pantomime: 5, summen: 4, intro: 4, einwort: 4, geheim: 0,
-    rueckwaerts: 2, schneller: 2, langsamer: 2, verzerrer: 2, instrumental: 2, gesang: 2, gesangverzerrt: 1,
+    pantomime: 4, summen: 4, singen: 4, intro: 4, einwort: 4, geheim: 0,
+    rueckwaerts: 2, schneller: 2, langsamer: 2, verzerrer: 3, instrumental: 2,
   },
-  eventSeconds: 30,       // Zeit für Pantomime und Summen
+  eventSeconds: 30,       // Zeit für Pantomime, Singen und Summen
   introSeconds: 5,        // So lange läuft das Intro
   titleShowSeconds: 4,    // So lange wird der Titel bei Pantomime angezeigt
   startChips: 2,

@@ -95,8 +95,8 @@ test("drawEvent: Wahrscheinlichkeit je Karte", () => {
   assert.equal(drawEvent(mix, () => 0.35), "schneller");
   assert.equal(drawEvent(mix, () => 0.50), null);
   // Summe über 100 %: immer eine Karte
-  const over = mergeSettings({ eventWeights: { ...Object.fromEntries(EVENT_CARDS.map((c) => [c.id, 0])), intro: 80, gesang: 80 } });
-  assert.equal(drawEvent(over, () => 0.99), "gesang");
+  const over = mergeSettings({ eventWeights: { ...Object.fromEntries(EVENT_CARDS.map((c) => [c.id, 0])), intro: 80, instrumental: 80 } });
+  assert.equal(drawEvent(over, () => 0.99), "instrumental");
   assert.equal(eventTotal(over), 160);
 });
 

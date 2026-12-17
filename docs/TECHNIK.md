@@ -43,7 +43,7 @@ Browser (GitHub Pages)                    Supabase
 | `spielen/logic.js` | **Die Spielregeln** als reine Funktionen (wer bekommt was) |
 | `spielen/player.js` | Abspielen: Spotify-Embed oder Web Playback SDK |
 | `spielen/effects.js` | Filterkarten: Apple-Hörprobe laden und mit der Web Audio API verfremden (Tempo, Verzerrer) |
-| `spielen/dsp.js` | Audio-Rechnungen ohne Browser: rückwärts, Gesang/Musik trennen (Mitte-Seite-Trick per FFT) |
+| `spielen/dsp.js` | Audio-Rechnungen ohne Browser: rückwärts, Gesang herausfiltern (Mitte-Seite-Trick per FFT), Tonhöhe ändern ohne Tempo (WSOLA) |
 | `supabase/schema.sql` | Tabellen, Funktionen, Rechte |
 | `supabase/functions/spotify-search/index.ts` | Edge Function für die Suche |
 | `tests/` | Lokale Tests (siehe unten) |
@@ -100,8 +100,11 @@ Kopierschutz nicht heraus, deshalb lädt `effects.js` die 30-Sekunden-Hörprobe
 von Apple (dieselbe wie beim Reinhören auf der Anlegen-Seite) per `fetch` und
 bearbeitet sie mit der Web Audio API. Gesang/Musik trennen ist ein Näherungs-
 verfahren (was links und rechts gleich klingt = Gesang); je nach Abmischung
-klappt es gut oder nur halb. Verzerrer: Liste `DISTORTERS` in logic.js, Klang
-in `buildDistorter` (effects.js). Titel und Interpret erkannt = `titleChips` (2).
+klappt es gut oder nur halb (deshalb heißt die Karte „Wenig Gesang“; „Nur
+Gesang“ wurde am 17.12. wieder entfernt, weil es zu schlecht klang).
+Verzerrer: Liste `DISTORTERS` in logic.js. Höher/tiefer/Baby/Kaktus ändern
+die Tonhöhe vorab (`pitchShift`, Faktoren in `PITCH` in effects.js), der Rest
+des Klangs entsteht in `buildDistorter` (effects.js). Titel und Interpret erkannt = `titleChips` (2).
 
 Anekdoten: `describeSong` liefert `anecdotes: [{owner, text}]`. Beim Raten
 steht nur, dass es eine gibt; aufgedeckt wird sie in der Auflösung
