@@ -144,5 +144,12 @@ dialog.modal::backdrop { background: #000b; backdrop-filter: blur(2px); }
 .pstat .row { justify-content: space-between; }
 .linkbtn { background: none; border: 0; padding: 0; color: var(--text); font-weight: 600; cursor: pointer; text-align: left; }
 .linkbtn:hover { color: var(--accent2); text-decoration: underline; }
-.anecdote-text { display: block; color: #ffd08a; font-style: italic; margin-top: 2px; white-space: pre-wrap; }
+.meta .anecdote-text { display: block; overflow: visible; color: #ffd08a; font-style: italic; margin-top: 2px; white-space: pre-wrap; }
 .modal textarea { width: 100%; box-sizing: border-box; }
+/* Handy: Knöpfe in eine eigene Zeile unter Titel und Interpret, damit der Titel lesbar bleibt */
+@media (max-width: 560px) {
+  ul.songs li { flex-wrap: wrap; }
+  ul.songs li .meta { flex-basis: calc(100% - 58px); }
+  ul.songs li .meta b { white-space: normal; }
+  ul.songs li > .icon:first-of-type { margin-left: 58px; }
+}
