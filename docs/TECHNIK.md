@@ -45,7 +45,7 @@ Browser (GitHub Pages)                    Supabase
 | `spielen/logic.js` | **Die Spielregeln** als reine Funktionen (wer bekommt was) |
 | `spielen/player.js` | Abspielen: Spotify-Embed oder Web Playback SDK |
 | `spielen/effects.js` | Filterkarten: Apple-Hörprobe laden und mit der Web Audio API verfremden (Tempo, Verzerrer) |
-| `spielen/dsp.js` | Audio-Rechnungen ohne Browser: rückwärts, Gesang herausfiltern (Mitte-Seite-Trick per FFT), Tonhöhe ändern ohne Tempo (WSOLA) |
+| `spielen/dsp.js` | Audio-Rechnungen ohne Browser: rückwärts, Tonhöhe ändern ohne Tempo (WSOLA) |
 | `supabase/schema.sql` | Tabellen, Funktionen, Rechte |
 | `supabase/functions/spotify-search/index.ts` | Edge Function für die Suche |
 | `tests/` | Lokale Tests (siehe unten) |
@@ -100,10 +100,13 @@ hören den Song, dann zuordnen.
 Filterkarten (`filter: true` in `EVENT_CARDS`): Spotify gibt den Ton wegen
 Kopierschutz nicht heraus, deshalb lädt `effects.js` die 30-Sekunden-Hörprobe
 von Apple (dieselbe wie beim Reinhören auf der Anlegen-Seite) per `fetch` und
-bearbeitet sie mit der Web Audio API. Gesang/Musik trennen ist ein Näherungs-
-verfahren (was links und rechts gleich klingt = Gesang); je nach Abmischung
-klappt es gut oder nur halb (deshalb heißt die Karte „Wenig Gesang“; „Nur
-Gesang“ wurde am 17.12. wieder entfernt, weil es zu schlecht klang).
+bearbeitet sie mit der Web Audio API. Gesang/Musik selbst zu trennen war ein Näherungs-
+verfahren gewesen und klang schlecht; seit 17.12. gibt es stattdessen die
+Karte „Karaoke-Version“: `findKaraoke` (spielen.js) sucht über die normale
+Spotify-Suche nach „Titel Interpret karaoke“ usw., `pickKaraoke` (logic.js)
+wählt den passenden Treffer (Titel enthält den Originaltitel und
+„karaoke“/„instrumental“). `syncPlayer` lädt je nach Phase Karaoke oder Original.
+Singen mit Karaoke (`settings.singenMode`) nutzt dieselbe Suche.
 Verzerrer: Liste `DISTORTERS` in logic.js. Höher/tiefer/Baby/Kaktus ändern
 die Tonhöhe vorab (`pitchShift`, Faktoren in `PITCH` in effects.js), der Rest
 des Klangs entsteht in `buildDistorter` (effects.js). Titel und Interpret erkannt = `titleChips` (2).
@@ -112,6 +115,12 @@ Anekdoten: `describeSong` liefert `anecdotes: [{owner, text}]`. Beim Raten
 steht nur, dass es eine gibt; aufgedeckt wird sie in der Auflösung
 (`anecdoteBox` in spielen.js). Belohnung: `settings.anecdoteReward`
 (`ANECDOTE_REWARDS` in logic.js).
+
+Einstellungen: alle Werte und ihre Standards stehen in `DEFAULT_SETTINGS`
+(logic.js), die Eingabefelder in `renderSetup` (spielen.js). Neue Einstellung =
+Standardwert dort ergänzen, Feld in `renderSetup`, dann im Code
+`game.settings.<name>` benutzen. `mergeSettings` ergänzt fehlende Werte in
+älteren Spielständen automatisch.
 
 Neue Ereigniskarte? In `EVENT_CARDS` (logic.js) eintragen und in
 `DEFAULT_SETTINGS.eventWeights` eine Wahrscheinlichkeit ergänzen. Braucht sie eigenes
@@ -149,7 +158,7 @@ frische Einrichtung reicht also `schema.sql` allein).
 ## Lokale Tests (für Entwicklung)
 
 - `node tests/logic.test.mjs` prüft die Spielregeln (kein Internet nötig).
-- `node tests/dsp.test.mjs` prüft die Audio-Filter (rückwärts, Gesang/Musik trennen) mit künstlichen Tönen.
+- `node tests/dsp.test.mjs` prüft die Audio-Filter (rückwärts, Tonhöhe) mit künstlichen Tönen.
 - `tests/db_test.sql` prüft die Datenbank-Funktionen gegen ein **lokales**
   Postgres (nicht in Supabase ausführen!).
 

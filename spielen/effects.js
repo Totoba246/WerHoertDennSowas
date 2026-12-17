@@ -1,6 +1,8 @@
 // =====================================================================
 //  Filterkarten: spielt die 30-Sekunden-Hörprobe eines Songs verfremdet ab.
 // ---------------------------------------------------------------------
+//  (Die Karaoke-Karte braucht das nicht: sie spielt eine echte
+//  Karaoke-Version von Spotify, siehe findKaraoke in spielen.js.)
 //  Spotify lässt keinen Zugriff auf den Ton zu (Kopierschutz), deshalb
 //  nehmen wir die frei verfügbare Hörprobe von Apple (iTunes) und
 //  bearbeiten sie im Browser mit der Web Audio API.
@@ -8,7 +10,7 @@
 //  prepare() einen Fehler und das Spiel läuft mit dem normalen Song weiter.
 // =====================================================================
 import { applePreview } from "../assets/api.js";
-import { reverseChannels, splitVocals, normalize, pitchShift } from "./dsp.js";
+import { reverseChannels, pitchShift } from "./dsp.js";
 
 let ctx = null;
 function audioCtx() {
@@ -48,18 +50,12 @@ function toBuffer(channels, sampleRate) {
 
 // Bereitet den verfremdeten Ton vor. effect = Karten-id, distorter = Verzerrer-id (oder null).
 // Liefert ein Objekt mit play()/stop().
-export async function prepare(song, effect, distorter) {
+export async function prepare(song, effect, distorter, rates = {}) {
   const src = await loadPreview(song);
   const chans = Array.from({ length: src.numberOfChannels }, (_, i) => src.getChannelData(i));
   let buffer = src;
   if (effect === "rueckwaerts") {
     buffer = toBuffer(reverseChannels(chans), src.sampleRate);
-  } else if (effect === "instrumental") {
-    if (chans.length < 2) throw new Error("Die Hörprobe ist mono, Gesang und Musik lassen sich nicht trennen.");
-    // Kräftiger als die Standardwerte: alles, was links und rechts ähnlich
-    // klingt, fliegt raus (zwischen 120 Hz und 12 kHz). Bass bleibt.
-    const { instL, instR } = splitVocals(chans[0], chans[1], src.sampleRate, { sharpness: 1, lowHz: 120, highHz: 12000 });
-    buffer = toBuffer(normalize([instL, instR]), src.sampleRate);
   }
   // Verzerrer mit anderer Tonhöhe (Tempo bleibt gleich)
   const PITCH = { hoch: 1.9, tief: 0.55, baby: 1.55, kaktus: 2.3 };
@@ -67,7 +63,7 @@ export async function prepare(song, effect, distorter) {
     const cur = Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i));
     buffer = toBuffer(pitchShift(cur, PITCH[distorter]), src.sampleRate);
   }
-  const rate = effect === "schneller" ? 1.6 : effect === "langsamer" ? 0.6 : 1;
+  const rate = effect === "schneller" ? (rates.turbo || 1.6) : effect === "langsamer" ? (rates.slow || 0.6) : 1;
   return new FilterSound(buffer, rate, distorter);
 }
 

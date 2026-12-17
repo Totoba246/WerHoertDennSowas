@@ -70,3 +70,8 @@ ul.lines { text-align: left; max-width: 520px; margin: 8px auto; }
 .anecdotebox { text-align: center; }
 blockquote.anecdote { margin: 8px auto; max-width: 560px; padding: 10px 14px; border-left: 4px solid #ffb347;
   background: #ffb3471a; border-radius: 6px; font-style: italic; text-align: left; white-space: pre-wrap; }
+
+/* Einstellungen */
+.grid3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 16px; align-items: end; }
+details.advanced { margin-top: 18px; border-top: 1px solid #2f2a3c; padding-top: 12px; }
+details.advanced > summary { cursor: pointer; }

@@ -19,7 +19,7 @@ export const EVENT_CARDS = [
   },
   {
     id: "singen", name: "Singen", icon: "🎤", timed: true, showTitle: true,
-    text: "Eine Person aus eurem Team lässt sich den Titel kurz anzeigen (alle anderen schauen weg) und singt den Song, ohne ihn zu hören. Kennt sie ihn nicht, wird frei erfunden. Nur den Titel singen gilt nicht. Nur wenn ihr den Titel in der Zeit erratet, dürft ihr zuordnen.",
+    text: "Eine Person aus eurem Team lässt sich den Titel kurz anzeigen (alle anderen schauen weg) und singt den Song. Kennt sie ihn nicht, wird frei erfunden. Nur den Titel singen gilt nicht. Je nach Einstellung singt sie ganz ohne Musik oder hört über Kopfhörer die Karaoke-Version. Nur wenn ihr den Titel in der Zeit erratet, dürft ihr zuordnen.",
   },
   {
     id: "intro", name: "Intro", icon: "⏱️",
@@ -34,26 +34,26 @@ export const EVENT_CARDS = [
     text: "Jede Person aus eurem Team tippt verdeckt (z. B. auf Zetteln). Ihr müsst den Mehrheitstipp nehmen. Haben alle gleich und richtig getippt, gibt es 1 Chip extra.",
   },
   // ---- Filterkarten: Ihr hört nur die 30-Sekunden-Hörprobe, verfremdet.
-  // Titel und Interpret erkannt = 2 Chips statt 1. Bei der Auflösung läuft der Song normal.
+  // Titel und Interpret erkannt = settings.filterTitleChips. Bei der Auflösung läuft der Song normal.
   {
-    id: "rueckwaerts", name: "Rückwärts", icon: "⏪", filter: true, titleChips: 2,
+    id: "rueckwaerts", name: "Rückwärts", icon: "⏪", filter: true,
     text: "Der Song läuft rückwärts. Erkennt ihr ihn trotzdem?",
   },
   {
-    id: "schneller", name: "Turbo", icon: "⏩", filter: true, titleChips: 2,
+    id: "schneller", name: "Turbo", icon: "⏩", filter: true,
     text: "Der Song läuft viel zu schnell (und dadurch auch höher).",
   },
   {
-    id: "langsamer", name: "Zeitlupe", icon: "🐌", filter: true, titleChips: 2,
+    id: "langsamer", name: "Zeitlupe", icon: "🐌", filter: true,
     text: "Der Song läuft viel zu langsam (und dadurch auch tiefer).",
   },
   {
-    id: "verzerrer", name: "Stimmverzerrer", icon: "🤖", filter: true, titleChips: 2,
+    id: "verzerrer", name: "Stimmverzerrer", icon: "🤖", filter: true,
     text: "Der Song läuft durch einen zufälligen Verzerrer, z. B. viel höher, viel tiefer oder wie ein Quietsch-Spielzeug. Welcher es ist, verrät die Auflösung.",
   },
   {
-    id: "instrumental", name: "Wenig Gesang", icon: "🎸", filter: true, titleChips: 2,
-    text: "Der Gesang wird so gut es geht herausgefiltert. Je nach Song hört man noch etwas davon.",
+    id: "karaoke", name: "Karaoke-Version", icon: "🎸", karaoke: true,
+    text: "Ihr hört eine Karaoke-Version des Songs: die Musik ohne Gesang. In der Auflösung läuft das Original.",
   },
 ];
 
@@ -73,16 +73,34 @@ export const DEFAULT_SETTINGS = {
   // Der Rest bis 100 % ist „keine Ereigniskarte“.
   eventWeights: {
     pantomime: 4, summen: 4, singen: 4, intro: 4, einwort: 4, geheim: 0,
-    rueckwaerts: 2, schneller: 2, langsamer: 2, verzerrer: 3, instrumental: 2,
+    rueckwaerts: 2, schneller: 2, langsamer: 2, verzerrer: 3, karaoke: 3,
   },
-  eventSeconds: 30,       // Zeit für Pantomime, Singen und Summen
+  // Zeiten (Sekunden)
+  pantomimeSeconds: 30,
+  singenSeconds: 30,
+  summenSeconds: 30,
   introSeconds: 5,        // So lange läuft das Intro
-  titleShowSeconds: 4,    // So lange wird der Titel bei Pantomime angezeigt
+  titleShowSeconds: 4,    // So lange wird der Titel bei Pantomime/Singen angezeigt
+  // Chips
   startChips: 2,
+  titleChips: 1,          // Titel + Interpret gewusst (normal)
+  introTitleChips: 2,     // … bei der Intro-Karte
+  filterTitleChips: 2,    // … bei Filter- und Karaoke-Karten
+  strikeCost: 1,          // Person streichen kostet
   maxBet: 3,
   exchange: false,        // Chips gegen Karten tauschen erlaubt?
   exchangeRate: 5,        // so viele Chips für 1 Karte
+  // Wertung
+  guiltyMultiplier: 2,    // Guilty Pleasure erraten: Karten × dieser Wert
+  plotTwistCards: 1,      // Plot Twist nicht durchschaut: Karten fürs Besitzer-Team
+  plotTwistChips: 1,      // Plot Twist durchschaut: Chips fürs ratende Team
+  geheimChips: 1,         // Geheimabstimmung einstimmig und richtig
   anecdoteReward: "2chips", // Anekdote erraten: "1chip", "2chips" oder "1card"
+  // Filter und Singen
+  turboRate: 1.6,         // Turbo: so viel schneller
+  slowRate: 0.6,          // Zeitlupe: so viel langsamer
+  distorters: { hoch: true, tief: true, baby: true, kaktus: true, alien: true, wackel: true },
+  singenMode: "beide",    // "ohne" (ohne Musik), "karaoke" (Karaoke über Kopfhörer) oder "beide" (zufällig)
 };
 
 export const ANECDOTE_REWARDS = {
@@ -104,7 +122,15 @@ export function mergeSettings(s) {
   } else {
     out.eventWeights = { ...DEFAULT_SETTINGS.eventWeights };
   }
-  delete out.events; delete out.eventChance;
+  // Karte „Wenig Gesang“ (instrumental) heißt seit 17.12. „Karaoke-Version“.
+  if (out.eventWeights.instrumental != null && s?.eventWeights?.karaoke == null) out.eventWeights.karaoke = out.eventWeights.instrumental;
+  delete out.eventWeights.instrumental;
+  // Früher eine gemeinsame Zeit für Pantomime und Summen.
+  if (s?.eventSeconds != null) {
+    for (const k of ["pantomimeSeconds", "singenSeconds", "summenSeconds"]) if (s[k] == null) out[k] = s.eventSeconds;
+  }
+  out.distorters = { ...DEFAULT_SETTINGS.distorters, ...(s?.distorters || {}) };
+  delete out.events; delete out.eventChance; delete out.eventSeconds;
   return out;
 }
 
@@ -128,9 +154,34 @@ export function drawEvent(settings, rng = Math.random) {
   return null;
 }
 
-// Zufälliger Verzerrer (für die Verzerrer-Karten).
-export function pickDistorter(rng = Math.random) {
-  return DISTORTERS[Math.floor(rng() * DISTORTERS.length)].id;
+// Zufälliger Verzerrer (nur aus den eingeschalteten).
+export function pickDistorter(settings, rng = Math.random) {
+  const on = DISTORTERS.filter((d) => settings?.distorters?.[d.id] !== false);
+  const list = on.length ? on : DISTORTERS;
+  return list[Math.floor(rng() * list.length)].id;
+}
+
+// Sucht aus Spotify-Suchtreffern die passende Karaoke-/Instrumental-Version.
+// Gibt den besten Treffer zurück oder null.
+const norm = (t) => (t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  .replace(/\(.*?\)|\[.*?\]/g, " ").replace(/ - .*$/, " ").replace(/feat\..*$/, " ")
+  .replace(/[^a-z0-9ß ]+/g, " ").replace(/\s+/g, " ").trim();
+export function pickKaraoke(song, results) {
+  const core = norm(song.title);
+  const artist = norm(song.artist.split(",")[0]);
+  let best = null, bestScore = 0;
+  for (const r of results || []) {
+    if (!r || r.spotify_id === song.spotify_id) continue;
+    const all = `${r.title} ${r.artist} ${r.album || ""}`.toLowerCase();
+    if (!/karaoke|instrumental/.test(all)) continue;
+    if (!core || !norm(r.title).includes(core)) continue;
+    let score = 1;
+    if (/karaoke|instrumental/.test(r.title.toLowerCase())) score += 2;
+    if (artist && all.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9ß ]+/g, " ").replace(/\s+/g, " ").includes(artist)) score += 1;     // „Originally performed by …“
+    if (/live|remix|cover/.test(r.title.toLowerCase())) score -= 1;
+    if (score > bestScore) { best = r; bestScore = score; }
+  }
+  return best;
 }
 
 // pool: [{id, display_name, songs:[{id, spotify_id, title, artist, played, is_joker, is_bluff, ...}]}]
@@ -204,7 +255,8 @@ export function maxPlotTwists(songCount) {
 // Plot Twist: durchschaut → ratendes Team +1 Chip; nicht durchschaut →
 // das Team, dem der Song gehört, bekommt 1 Karte.
 // Ergebnis: { correct, cards, guessChips, otherCards, lines:[Text] }
-export function evaluateGuess({ owners, guessIds, jokerOwners = [], isBluff = false, bet = 0, geheimUnanimous = false }) {
+export function evaluateGuess({ owners, guessIds, jokerOwners = [], isBluff = false, bet = 0, geheimUnanimous = false,
+  guiltyMultiplier = 2, plotTwistCards = 1, plotTwistChips = 1, geheimChips = 1 }) {
   const lines = [];
   const guess = [...new Set(guessIds)];
   const correct = guess.length > 0 && guess.every((g) => owners.includes(g));
@@ -214,7 +266,8 @@ export function evaluateGuess({ owners, guessIds, jokerOwners = [], isBluff = fa
     cards = guess.length;
     lines.push(guess.length > 1 ? `${guess.length} richtige Personen genannt: +${guess.length} Karten` : "Richtig zugeordnet: +1 Karte");
     const gp = guess.filter((g) => jokerOwners.includes(g)).length;
-    if (gp) { cards += gp; lines.push(`Guilty Pleasure erraten: zählt doppelt (+${gp} Karte${gp > 1 ? "n" : ""})`); }
+    const extra = gp * Math.max(0, guiltyMultiplier - 1);
+    if (gp && extra) { cards += extra; lines.push(`Guilty Pleasure erraten: zählt ${guiltyMultiplier}-fach (+${extra} Karte${extra !== 1 ? "n" : ""})`); }
     if (owners.length > guess.length) lines.push(`Der Song gehört ${owners.length} Personen – ihr habt ${guess.length} davon genannt.`);
   } else if (guess.length > 1) {
     lines.push("Mindestens eine genannte Person ist falsch: keine Karte");
@@ -222,14 +275,14 @@ export function evaluateGuess({ owners, guessIds, jokerOwners = [], isBluff = fa
     lines.push("Falsch zugeordnet: keine Karte");
   }
   if (isBluff) {
-    if (correct) { guessChips += 1; lines.push("Plot Twist durchschaut: +1 Chip"); }
-    else { otherCards += 1; lines.push("Auf den Plot Twist reingefallen: +1 Karte für das andere Team"); }
+    if (correct) { guessChips += plotTwistChips; lines.push(`Plot Twist durchschaut: +${plotTwistChips} Chip${plotTwistChips !== 1 ? "s" : ""}`); }
+    else { otherCards += plotTwistCards; lines.push(`Auf den Plot Twist reingefallen: +${plotTwistCards} Karte${plotTwistCards !== 1 ? "n" : ""} für das andere Team`); }
   }
   if (bet > 0) {
     if (correct) { guessChips += bet; lines.push(`Wette gewonnen: +${bet} Chips`); }
     else { guessChips -= bet; lines.push(`Wette verloren: −${bet} Chips`); }
   }
-  if (geheimUnanimous && correct) { guessChips += 1; lines.push("Geheimabstimmung einstimmig: +1 Chip"); }
+  if (geheimUnanimous && correct && geheimChips) { guessChips += geheimChips; lines.push(`Geheimabstimmung einstimmig: +${geheimChips} Chip${geheimChips !== 1 ? "s" : ""}`); }
   return { correct, cards, guessChips, otherCards, lines };
 }
 

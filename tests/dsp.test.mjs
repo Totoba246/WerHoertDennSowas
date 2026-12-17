@@ -1,6 +1,6 @@
 // Tests für die Audio-Filter (node tests/dsp.test.mjs)
 import assert from "node:assert/strict";
-import { reverseChannels, splitVocals, normalize, pitchShift, timeStretch } from "../spielen/dsp.js";
+import { reverseChannels, normalize, pitchShift, timeStretch } from "../spielen/dsp.js";
 
 let n = 0;
 const test = (name, fn) => { fn(); n++; console.log("ok -", name); };
@@ -19,24 +19,6 @@ function level(sig, f) {
 test("rückwärts", () => {
   const [r] = reverseChannels([Float32Array.from([1, 2, 3])]);
   assert.deepEqual([...r], [3, 2, 1]);
-});
-
-test("Mitte (Gesang) und Seite (Musik) werden getrennt", () => {
-  const voice = tone(440), guitar = tone(1000), bass = tone(60);
-  const L = add(add(voice, guitar), bass); // Gitarre nur links
-  const R = add(voice, bass);
-  const t0 = Date.now();
-  const { vocals, instL, instR } = splitVocals(L, R, SR);
-  const ms = Date.now() - t0;
-  // Gesang: Stimme fast vollständig, Gitarre und Bass kaum
-  assert.ok(level(vocals, 440) > 0.4, "Stimme im Gesang " + level(vocals, 440));
-  assert.ok(level(vocals, 1000) < 0.08, "Gitarre im Gesang " + level(vocals, 1000));
-  assert.ok(level(vocals, 60) < 0.05, "Bass im Gesang " + level(vocals, 60));
-  // Musik: Gitarre und Bass bleiben, Stimme fast weg
-  assert.ok(level(instL, 1000) > 0.4, "Gitarre in Musik " + level(instL, 1000));
-  assert.ok(level(instL, 60) > 0.4, "Bass in Musik");
-  assert.ok(level(instR, 440) < 0.08, "Stimme in Musik " + level(instR, 440));
-  console.log(`   (1 s Stereo in ${ms} ms)`);
 });
 
 test("normalize hebt leise Signale an", () => {

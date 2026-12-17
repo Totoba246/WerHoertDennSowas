@@ -18,10 +18,10 @@
 //  Die eigentlichen Regeln (wer bekommt was) stehen in logic.js.
 // =====================================================================
 import {
-  rpc, h, fill, toast, currentAccount, renderLogin, renderUserBar, confirmDialog,
+  rpc, h, fill, toast, currentAccount, renderLogin, renderUserBar, confirmDialog, searchSpotify,
 } from "../assets/api.js";
 import {
-  EVENT_CARDS, DISTORTERS, ANECDOTE_REWARDS, mergeSettings, drawEvent, eventTotal, pickDistorter,
+  EVENT_CARDS, DISTORTERS, ANECDOTE_REWARDS, mergeSettings, drawEvent, eventTotal, pickDistorter, pickKaraoke,
   pickSong, strikeOption, evaluateGuess,
 } from "./logic.js";
 import { prepare as prepareFilter } from "./effects.js";
@@ -134,31 +134,76 @@ async function renderSetup() {
   drawTeams();
 
   // --- Regeln ---
-  const num = (key, label, min, max) => h("div", {},
+  // Alle Werte stehen in DEFAULT_SETTINGS (logic.js). Hier nur die Eingabefelder.
+  const num = (key, label, min, max, step = 1) => h("div", {},
     h("label", {}, label),
-    h("input", { type: "number", min, max, value: s[key], oninput: (e) => (s[key] = Number(e.target.value)) }));
+    h("input", { type: "number", min, max, step, value: s[key], "data-setting": key,
+      oninput: (e) => (s[key] = Number(e.target.value)) }));
+  const select = (key, label, options) => h("div", {},
+    h("label", {}, label),
+    h("select", { onchange: (e) => (s[key] = e.target.value), "data-setting": key },
+      options.map(([v, l]) => h("option", { value: v, selected: s[key] === v }, l))));
   const rules = h("div", {},
     h("div", { class: "grid2" },
       num("targetCards", "Zielanzahl Karten (beide Teams)", 1, 50),
-      num("eventSeconds", "Zeit für Pantomime, Singen, Summen (s)", 5, 300),
-      num("introSeconds", "Länge des Intros (s)", 1, 30),
       num("startChips", "Startchips je Team", 0, 20),
-      num("maxBet", "Höchster Wett-Einsatz (Chips)", 0, 20),
     ),
     h("h3", {}, "Ereigniskarten: Wahrscheinlichkeit pro Zug"),
-    h("p", { class: "hint" }, "0 % = Karte kommt nie. Der Rest bis 100 % sind normale Züge ohne Karte. Filterkarten (⏪ ⏩ 🐌 🤖 🎸) spielen die 30-Sekunden-Hörprobe verfremdet ab."),
+    h("p", { class: "hint" }, "0 % = Karte kommt nie. Der Rest bis 100 % sind normale Züge ohne Karte. Filterkarten (⏪ ⏩ 🐌 🤖) spielen die 30-Sekunden-Hörprobe verfremdet ab, 🎸 spielt eine Karaoke-Version von Spotify."),
     eventWeightsTable(s),
-    h("h3", {}, "📖 Anekdoten"),
-    h("div", { class: "row" },
-      h("label", {}, "Anekdote erraten bringt:"),
-      h("select", { onchange: (e) => (s.anecdoteReward = e.target.value) },
-        Object.entries(ANECDOTE_REWARDS).map(([k, r]) => h("option", { value: k, selected: s.anecdoteReward === k }, r.label)))),
-    h("h3", {}, "Chips gegen Karten"),
-    h("div", { class: "row" },
-      h("label", {}, h("input", { type: "checkbox", checked: s.exchange, onchange: (e) => (s.exchange = e.target.checked) }), " erlaubt, Kurs:"),
-      h("input", { type: "number", min: 1, max: 50, value: s.exchangeRate, style: "width:90px",
-        oninput: (e) => (s.exchangeRate = Number(e.target.value)) }),
-      h("span", { class: "muted" }, "Chips = 1 Karte")),
+    h("h3", {}, "🎤 Singen"),
+    h("div", { class: "grid2" },
+      select("singenMode", "Wie wird gesungen?", [
+        ["ohne", "Ganz ohne Musik"],
+        ["karaoke", "Mit Karaoke-Version (nur die singende Person hört sie)"],
+        ["beide", "Mal so, mal so (zufällig)"]]),
+    ),
+    h("details", { class: "advanced" },
+      h("summary", {}, h("b", {}, "Alle weiteren Einstellungen")),
+      h("h3", {}, "⏱ Zeiten (Sekunden)"),
+      h("div", { class: "grid3" },
+        num("pantomimeSeconds", "Pantomime", 5, 300),
+        num("singenSeconds", "Singen", 5, 300),
+        num("summenSeconds", "Summen", 5, 300),
+        num("introSeconds", "Länge des Intros", 1, 30),
+        num("titleShowSeconds", "Titel anzeigen (Pantomime/Singen)", 1, 30),
+      ),
+      h("h3", {}, "🪙 Chips"),
+      h("div", { class: "grid3" },
+        num("titleChips", "Titel + Interpret gewusst", 0, 10),
+        num("introTitleChips", "… bei Intro", 0, 10),
+        num("filterTitleChips", "… bei Filter/Karaoke", 0, 10),
+        num("strikeCost", "Person streichen kostet", 0, 10),
+        num("maxBet", "Höchster Wett-Einsatz", 0, 20),
+        num("geheimChips", "Geheimabstimmung einstimmig", 0, 10),
+      ),
+      h("div", { class: "row", style: "margin-top:8px" },
+        h("label", {}, h("input", { type: "checkbox", checked: s.exchange, onchange: (e) => (s.exchange = e.target.checked) }), " Chips gegen Karten tauschen erlaubt, Kurs:"),
+        h("input", { type: "number", min: 1, max: 50, value: s.exchangeRate, style: "width:90px",
+          oninput: (e) => (s.exchangeRate = Number(e.target.value)) }),
+        h("span", { class: "muted" }, "Chips = 1 Karte")),
+      h("h3", {}, "🃏 Wertung"),
+      h("div", { class: "grid3" },
+        num("guiltyMultiplier", "Guilty Pleasure zählt ×", 1, 5),
+        num("plotTwistCards", "Plot Twist reingefallen: Karten fürs Besitzer-Team", 0, 5),
+        num("plotTwistChips", "Plot Twist durchschaut: Chips", 0, 5),
+        select("anecdoteReward", "Anekdote erraten bringt", Object.entries(ANECDOTE_REWARDS).map(([k, r]) => [k, r.label])),
+      ),
+      h("h3", {}, "🎛️ Filter"),
+      h("div", { class: "grid3" },
+        num("turboRate", "Turbo: so viel schneller (×)", 1.1, 3, 0.1),
+        num("slowRate", "Zeitlupe: so viel langsamer (×)", 0.3, 0.9, 0.05),
+      ),
+      h("p", { class: "hint", style: "margin-top:10px" }, "Welche Stimmverzerrer dürfen kommen?"),
+      h("div", {}, DISTORTERS.map((d) => h("label", { style: "display:inline-block;margin-right:16px" },
+        h("input", { type: "checkbox", checked: s.distorters[d.id] !== false, onchange: (e) => (s.distorters[d.id] = e.target.checked) }),
+        ` ${d.name}`))),
+      h("div", { style: "margin-top:14px" },
+        h("button", { class: "ghost small", onclick: async () => {
+          if (!(await confirmDialog("Zurücksetzen?", "Alle Regeln auf die Standardwerte zurücksetzen?", { ok: "Zurücksetzen" }))) return;
+          setup.settings = mergeSettings(null); renderSetup();
+        } }, "Alle Regeln auf Standard zurücksetzen")),
+    ),
   );
 
   fill(app,
@@ -263,11 +308,11 @@ async function resumeGame(id) {
 
 async function enterGame() {
   const mode = localStorage.getItem(LS_PLAYER) || "embed";
-  if (!player) player = mode === "sdk" && sdkConnected() ? new SdkPlayer() : new EmbedPlayer($("embedhost"));
+  if (!player) { player = mode === "sdk" && sdkConnected() ? new SdkPlayer() : new EmbedPlayer($("embedhost")); loadedId = null; }
   playerbox.hidden = false;
   setupPlayerControls();
   try { await player.init(); } catch (e) { toast(e.message, "error"); }
-  if (game.state.current?.song) await player.load(game.state.current.song.spotify_id).catch(() => {});
+  if (game.state.current?.song) await syncPlayer().catch(() => {});
   renderGame();
 }
 
@@ -316,7 +361,9 @@ function renderGame() {
   const c = cur();
   const phase = st().winner != null && !c ? "winner" : c?.phase || "idle";
   playerbox.classList.toggle("revealed", phase === "reveal");
-  setPlayerVisible((phase === "guess" && !c.hummedOnly && !filterActive(c)) || phase === "reveal" || (phase === "timed" && c.event === "summen"));
+  setPlayerVisible((phase === "guess" && !c.hummedOnly && !filterActive(c)) || phase === "reveal"
+    || (phase === "timed" && (c.event === "summen" || (c.event === "singen" && c.karaoke))));
+  syncPlayer().catch((e) => toast("Player: " + e.message, "error"));
   if (phase !== "guess") stopFilter();
   const views = { idle: viewIdle, event: viewEvent, timed: viewTimed, guess: viewGuess, reveal: viewReveal, winner: viewWinner };
   app.replaceChildren(h("div", { class: "card phase" }, views[phase]()));
@@ -390,11 +437,51 @@ async function drawTurn() {
     phase: event ? "event" : "guess",
     event, song,
     titleAnswered: false, struck: [], bet: 0, guess: [], geheim: false, noChips: false,
-    distorter: event === "verzerrer" ? pickDistorter() : null,
+    distorter: event === "verzerrer" ? pickDistorter(game.settings) : null,
+    karaoke: null,
   };
-  try { await player.load(song.spotify_id); } catch (e) { toast("Player: " + e.message, "error"); }
+  // Karaoke-Version suchen: Karaoke-Karte immer, Singen je nach Einstellung.
+  const c = st().current;
+  const mode = game.settings.singenMode;
+  const wantSingKaraoke = event === "singen" && (mode === "karaoke" || (mode === "beide" && Math.random() < 0.5));
+  if (event === "karaoke" || wantSingKaraoke) {
+    c.karaoke = await findKaraoke(song);
+    if (!c.karaoke && event === "karaoke") {
+      toast("Keine Karaoke-Version für diesen Song gefunden. Normaler Zug.");
+      c.event = null; c.phase = "guess";
+      logHistory(`Karaoke-Karte: keine Karaoke-Version zu „${song.title}“ gefunden, normaler Zug`);
+    } else if (!c.karaoke) {
+      toast("Keine Karaoke-Version gefunden. Gesungen wird ohne Musik.");
+    }
+  }
+  try { await syncPlayer(); } catch (e) { toast("Player: " + e.message, "error"); }
   await save();
   renderGame();
+}
+
+// Sucht bei Spotify eine Karaoke- oder Instrumental-Version des Songs.
+async function findKaraoke(song) {
+  const artist = song.artist.split(",")[0];
+  for (const q of [`${song.title} ${artist} karaoke`, `${song.title} karaoke`, `${song.title} ${artist} instrumental`]) {
+    try {
+      const hit = pickKaraoke(song, await searchSpotify(q));
+      if (hit) return { spotify_id: hit.spotify_id, title: hit.title, artist: hit.artist };
+    } catch (e) { console.warn("[karaoke]", e); }
+  }
+  return null;
+}
+
+// Lädt in den Player, was gerade laufen soll: die Karaoke-Version (Karaoke-Karte
+// beim Raten, Singen mit Karaoke) oder sonst das Original.
+let loadedId = null;
+async function syncPlayer() {
+  const c = cur();
+  if (!c?.song || !player) return;
+  const useKaraoke = c.karaoke && ((c.phase === "guess" && c.event === "karaoke") || (c.phase === "timed" && c.event === "singen"));
+  const id = useKaraoke ? c.karaoke.spotify_id : c.song.spotify_id;
+  if (id === loadedId) return;
+  loadedId = id;
+  await player.load(id);
 }
 
 // ---- event: Ereigniskarte zeigen ------------------------------------
@@ -404,7 +491,10 @@ function viewEvent() {
     h("div", { class: "icon-big" }, card.icon),
     h("h2", {}, `Ereigniskarte: ${card.name}`),
     h("p", {}, card.text),
-    card.timed ? h("p", { class: "muted" }, `Ihr habt ${game.settings.eventSeconds} Sekunden.`) : null,
+    card.timed ? h("p", { class: "muted" }, `Ihr habt ${secondsFor(card.id)} Sekunden.`) : null,
+    card.id === "singen" ? h("p", {}, cur().karaoke
+      ? "🎧 Diesmal mit Karaoke-Version: Kopfhörer bereitlegen, nur die singende Person hört die Musik."
+      : "🙊 Diesmal ganz ohne Musik.") : null,
     h("button", { class: "primary big", onclick: () => {
       cur().phase = card.timed ? "timed" : "guess";
       save(); renderGame();
@@ -415,22 +505,31 @@ function viewEvent() {
 // ---- timed: Pantomime / Singen / Summen ------------------------------
 // Pantomime und Singen (showTitle): Titel kurz anzeigen, nicht geschafft = Song zurück.
 // Summen: Song über Kopfhörer, nicht geschafft = ohne Hören zuordnen.
+function secondsFor(id) {
+  const s = game.settings;
+  return id === "pantomime" ? s.pantomimeSeconds : id === "singen" ? s.singenSeconds : s.summenSeconds;
+}
+
 function viewTimed() {
   const c = cur();
   const card = cardOf(c);
   const isPanto = !!card.showTitle;
-  const timerEl = h("div", { class: "timer" }, game.settings.eventSeconds);
+  const secs = secondsFor(c.event);
+  const timerEl = h("div", { class: "timer" }, secs);
   const startBtn = h("button", { class: "secondary big", onclick: () => {
     startBtn.disabled = true;
-    startTimer(timerEl, game.settings.eventSeconds);
+    startTimer(timerEl, secs);
   } }, "⏱ Zeit starten");
   return h("div", {},
     h("h2", {}, `${card.icon} ${card.name}`),
     isPanto
       ? h("div", {},
-          h("p", {}, c.event === "singen"
-            ? "Nur die singende Person schaut hin. Alle anderen: wegschauen! Der Song wird nicht abgespielt."
-            : "Nur die darstellende Person schaut hin. Alle anderen: wegschauen!"),
+          h("p", {}, c.event !== "singen"
+            ? "Nur die darstellende Person schaut hin. Alle anderen: wegschauen!"
+            : c.karaoke
+              ? "Nur die singende Person schaut hin. Alle anderen: wegschauen! Kopfhörer einstecken, dann oben ▶: Die Karaoke-Version läuft nur für die singende Person."
+              : "Nur die singende Person schaut hin. Alle anderen: wegschauen! Der Song wird nicht abgespielt."),
+          c.event === "singen" && c.karaoke ? h("p", { class: "hint" }, "Läuft der Ton noch über den Lautsprecher? Dann am Laptop die Audioausgabe auf die Kopfhörer stellen.") : null,
           h("button", { class: "big", onclick: () => showTitleOverlay(c.song) }, `👁 Titel ${game.settings.titleShowSeconds} s anzeigen`))
       : h("div", {},
           h("p", {}, "Kopfhörer einstecken (nur die summende Person hört). Dann oben ▶ drücken."),
@@ -514,7 +613,7 @@ function ensureFilter(c) {
   stopFilter();
   filter = { key, status: "loading" };
   const mine = filter;
-  prepareFilter(c.song, c.event, c.distorter).then((sound) => {
+  prepareFilter(c.song, c.event, c.distorter, { turbo: game.settings.turboRate, slow: game.settings.slowRate }).then((sound) => {
     if (filter !== mine) return;
     mine.status = "ready"; mine.sound = sound;
     sound.onended = () => renderGame();
@@ -548,12 +647,13 @@ function filterBox(c) {
   );
 }
 
-// Chips für Titel + Interpret: Intro und Filterkarten 2, sonst 1.
+// Chips für Titel + Interpret (Werte aus den Einstellungen).
 function titleGain(c) {
+  const s = game.settings;
   const card = cardOf(c);
-  if (c.event === "intro") return 2;
-  if (card?.filter && !c.filterFailed) return card.titleChips || 2;
-  return 1;
+  if (c.event === "intro") return s.introTitleChips;
+  if ((card?.filter && !c.filterFailed) || (c.event === "karaoke" && c.karaoke)) return s.filterTitleChips;
+  return s.titleChips;
 }
 
 // ---- guess: hören, Titel, Chips, Tipp -------------------------------
@@ -612,7 +712,8 @@ function viewGuess() {
         ? "Tippt an, wem er gehört. Jede richtige Person = 1 Karte. Ist auch nur eine falsche Person dabei, gibt es gar nichts."
         : "Einschalten, wenn ihr sicher seid, dass mehrere diesen Song haben.")));
 
-  const canStrike = !c.noChips && ts.chips >= 1 && strikeOption(opponentIds(), c.song.owners, c.struck, () => 0) !== null;
+  const cost = game.settings.strikeCost;
+  const canStrike = !c.noChips && ts.chips >= cost && strikeOption(opponentIds(), c.song.owners, c.struck, () => 0) !== null;
   const maxBet = Math.min(s.maxBet, ts.chips);
   if (c.bet > maxBet) c.bet = maxBet;
 
@@ -634,10 +735,10 @@ function viewGuess() {
       h("button", { disabled: !canStrike, onclick: () => {
         const id = strikeOption(opponentIds(), c.song.owners, c.struck);
         if (!id) return;
-        ts.chips -= 1; c.struck.push(id); c.guess = c.guess.filter((x) => x !== id);
-        logHistory(`${game.teams[st().turnTeam].name} streicht ${nameOf(id)} (−1 Chip)`);
+        ts.chips -= cost; c.struck.push(id); c.guess = c.guess.filter((x) => x !== id);
+        logHistory(`${game.teams[st().turnTeam].name} streicht ${nameOf(id)} (−${cost} Chip${cost !== 1 ? "s" : ""})`);
         save(); renderGame();
-      } }, "✂ Person streichen (−1 Chip)"),
+      } }, `✂ Person streichen (−${cost} Chip${cost !== 1 ? "s" : ""})`),
       h("span", { class: "stepper" }, "Wette:",
         h("button", { class: "small", disabled: c.bet <= 0, onclick: () => { c.bet--; renderGame(); } }, "−"),
         h("b", {}, c.bet),
@@ -671,6 +772,8 @@ async function submitGuess() {
     owners: c.song.owners, guessIds: c.guess,
     jokerOwners: c.song.jokerOwners, isBluff: c.song.bluffOwners.length > 0,
     bet: c.noChips ? 0 : c.bet, geheimUnanimous: c.event === "geheim" && c.geheim,
+    guiltyMultiplier: game.settings.guiltyMultiplier, plotTwistCards: game.settings.plotTwistCards,
+    plotTwistChips: game.settings.plotTwistChips, geheimChips: game.settings.geheimChips,
   });
   const g = st().teamsState[gi], o = st().teamsState[oi];
   g.cards += res.cards;
@@ -707,6 +810,7 @@ function viewReveal() {
       )),
     h("ul", { class: "lines" }, r.lines.map((l) => h("li", {}, l)),
       c.titleKnown ? h("li", {}, `Titel und Interpret gewusst: +${titleGain(c)} Chip${titleGain(c) > 1 ? "s" : ""}`) : null,
+      c.event === "karaoke" && c.karaoke ? h("li", {}, `Gehört habt ihr die Karaoke-Version „${c.karaoke.title}“ (${c.karaoke.artist}). Jetzt läuft das Original.`) : null,
       filterActive(c) ? h("li", {}, `Filter: ${cardOf(c).icon} ${cardOf(c).name}${c.distorter ? ` (Verzerrer: ${DISTORTERS.find((d) => d.id === c.distorter)?.name})` : ""}. Jetzt läuft der Song normal.`) : null),
     !c.titleAnswered ? h("div", { class: "box", style: "text-align:center" },
       h("b", {}, "Hattet ihr Titel und Interpret richtig?"),

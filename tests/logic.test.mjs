@@ -1,7 +1,7 @@
 // Tests für die Spielregeln. Ausführen mit:  node tests/logic.test.mjs
 import assert from "node:assert/strict";
 import {
-  evaluateGuess, pickSong, describeSong, strikeOption, drawEvent, mergeSettings, maxPlotTwists, eventTotal, EVENT_CARDS,
+  evaluateGuess, pickSong, describeSong, strikeOption, drawEvent, mergeSettings, maxPlotTwists, eventTotal, EVENT_CARDS, pickKaraoke, pickDistorter,
 } from "../spielen/logic.js";
 
 let n = 0;
@@ -95,8 +95,8 @@ test("drawEvent: Wahrscheinlichkeit je Karte", () => {
   assert.equal(drawEvent(mix, () => 0.35), "schneller");
   assert.equal(drawEvent(mix, () => 0.50), null);
   // Summe über 100 %: immer eine Karte
-  const over = mergeSettings({ eventWeights: { ...Object.fromEntries(EVENT_CARDS.map((c) => [c.id, 0])), intro: 80, instrumental: 80 } });
-  assert.equal(drawEvent(over, () => 0.99), "instrumental");
+  const over = mergeSettings({ eventWeights: { ...Object.fromEntries(EVENT_CARDS.map((c) => [c.id, 0])), intro: 80, karaoke: 80 } });
+  assert.equal(drawEvent(over, () => 0.99), "karaoke");
   assert.equal(eventTotal(over), 160);
 });
 
@@ -117,6 +117,30 @@ test("Plot Twists: 1 pro 7 Songs, mindestens 1", () => {
   assert.equal(maxPlotTwists(0), 1); assert.equal(maxPlotTwists(13), 1);
   assert.equal(maxPlotTwists(14), 2); assert.equal(maxPlotTwists(15), 2);
   assert.equal(maxPlotTwists(21), 3); assert.equal(maxPlotTwists(28), 4);
+});
+
+test("Karaoke-Version finden", () => {
+  const song = { spotify_id: "ORIG", title: "Mr. Brightside", artist: "The Killers" };
+  const res = [
+    { spotify_id: "ORIG", title: "Mr. Brightside", artist: "The Killers" },
+    { spotify_id: "LIVE", title: "Mr. Brightside - Live", artist: "The Killers" },
+    { spotify_id: "OTHER", title: "Somebody Told Me (Karaoke Version)", artist: "Karaoke Hits" },
+    { spotify_id: "K1", title: "Mr. Brightside (Karaoke Version)", artist: "Sing2Piano", album: "Karaoke Hits" },
+    { spotify_id: "K2", title: "Mr. Brightside (Karaoke Version) [Originally Performed by The Killers]", artist: "Ameritz" },
+  ];
+  assert.equal(pickKaraoke(song, res).spotify_id, "K2");
+  assert.equal(pickKaraoke(song, res.slice(0, 3)), null);
+});
+
+test("Einstellbare Wertung", () => {
+  const r = evaluateGuess({ owners: ["a"], guessIds: ["a"], jokerOwners: ["a"], guiltyMultiplier: 3 });
+  assert.equal(r.cards, 3);
+  const p = evaluateGuess({ owners: ["a"], guessIds: ["b"], isBluff: true, plotTwistCards: 2 });
+  assert.equal(p.otherCards, 2);
+  const s = mergeSettings({ eventSeconds: 45, eventWeights: { instrumental: 7 } });
+  assert.equal(s.singenSeconds, 45); assert.equal(s.eventWeights.karaoke, 7); assert.equal(s.eventWeights.instrumental, undefined);
+  const only = mergeSettings({ distorters: { hoch: false, tief: false, baby: false, kaktus: false, alien: false } });
+  for (let i = 0; i < 20; i++) assert.equal(pickDistorter(only), "wackel");
 });
 
 console.log(`\nAlle ${n} Regel-Tests OK`);
