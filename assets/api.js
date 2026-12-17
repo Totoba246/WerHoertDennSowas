@@ -194,8 +194,8 @@ export function renderUserBar(el, account, onLogout, active = "") {
   const items = !account ? []
     : account.role === "admin"
       ? [["uebersicht", "Übersicht", "admin/#uebersicht"], ["spielen", "Spielen", "spielen/"],
-         ["konten", "Konten", "admin/#konten"], ["test", "Testmodus", "admin/#test"]]
-      : [["liste", "Meine Liste", "anlegen/"]];
+         ["konten", "Konten", "admin/#konten"], ["test", "Testmodus", "admin/#test"], ["regeln", "Regeln", "regeln/"]]
+      : [["liste", "Meine Liste", "anlegen/"], ["regeln", "Spielregeln", "regeln/"]];
   // Links und Nutzerbereich gibt es zweimal: in der Leiste (breit) und im
   // aufklappbaren Menü (schmal). CSS zeigt jeweils nur eines.
   const links = () => h("div", { class: "navlinks" }, items.map(([key, label, path]) =>

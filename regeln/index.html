@@ -1,0 +1,123 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wer hört denn sowas? – Spielregeln</title>
+<!-- Quelle der Spielanleitung. Die PDF daneben wird daraus erzeugt: tools/pdf.sh -->
+<style>
+@page { size: A4; margin: 12mm 14mm 12mm 14mm; }
+body { font-family: "Inter", "Segoe UI", system-ui, sans-serif; color: #1d1a26; font-size: 10pt; line-height: 1.38; }
+h1 { font-size: 24pt; margin: 0; background: linear-gradient(90deg,#e0306f,#6a48f0); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sub { color: #6b6580; margin: 2px 0 14px; font-size: 11pt; }
+h2 { font-size: 13pt; margin: 11px 0 5px; color: #5a3fd6; border-bottom: 2px solid #ece8fb; padding-bottom: 3px; break-after: avoid; }
+h3 { font-size: 11pt; margin: 10px 0 4px; break-after: avoid; }
+p { margin: 4px 0; }
+ul, ol { margin: 4px 0; padding-left: 20px; }
+li { margin: 2px 0; }
+.box { background: #f6f4fd; border-left: 4px solid #6a48f0; padding: 8px 12px; border-radius: 6px; margin: 8px 0; break-inside: avoid; }
+.box.pink { background: #fdf2f6; border-color: #e0306f; }
+table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 10pt; break-inside: avoid; }
+th, td { text-align: left; padding: 5px 7px; border-bottom: 1px solid #e6e2f0; vertical-align: top; }
+th { background: #f6f4fd; font-weight: 600; }
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.card { border: 1px solid #e6e2f0; border-radius: 8px; padding: 7px 10px; break-inside: avoid; }
+.card .t { display: block; font-weight: 700; margin-bottom: 2px; }
+.muted { color: #6b6580; }
+.lines { border-bottom: 1px solid #cfc9df; height: 22px; }
+.page-break { break-before: page; }
+
+/* Bildschirm (nicht beim Drucken / in der PDF) */
+@media screen {
+  html { background: #f3f1f9; }
+  body { max-width: 820px; margin: 0 auto; padding: 18px 22px 40px; background: #fff; min-height: 100vh; box-sizing: border-box; }
+  .topbar { display: flex; flex-wrap: wrap; gap: 10px 18px; justify-content: space-between; align-items: center; margin-bottom: 14px; font-size: 10.5pt; }
+  .topbar a { color: #5a3fd6; text-decoration: none; font-weight: 600; }
+  .topbar a.pdf { background: #6a48f0; color: #fff; padding: 6px 12px; border-radius: 8px; }
+}
+@media print { .topbar { display: none; } }
+@media screen and (max-width: 620px) {
+  body { padding: 14px 14px 32px; font-size: 11pt; }
+  h1 { font-size: 21pt; }
+  .cards { grid-template-columns: 1fr; }
+  .cards .card { grid-column: auto !important; }
+  th:first-child, td:first-child { width: 34% !important; }
+}
+</style></head><body>
+<div class="topbar">
+  <a href="../">← Zur Website</a>
+  <a class="pdf" href="Wer-hoert-denn-sowas_Spielanleitung.pdf" download>📄 Als PDF herunterladen</a>
+</div>
+
+<h1>🎧 Wer hört denn sowas?</h1>
+<p class="sub">Spielanleitung · Stand 17.12.2026</p>
+
+<div class="box"><b>Kurz gesagt:</b> Wie Hitster, nur dass ihr nicht das Jahr eines Songs erratet, sondern <b>wem aus dem anderen Team</b> der Song gehört. Jede Person sucht sich vorher eine eigene Songliste aus. Wer zuerst <b>10 Karten</b> hat, gewinnt.</div>
+
+<h2>1. Vorbereitung: deine Songliste</h2>
+<ol>
+  <li>Du bekommst einen Link, einen Benutzernamen und ein Passwort. Damit loggst du dich ein.</li>
+  <li>Such dir <b>mindestens 15 Songs</b> aus, die zu dir passen. Über ▶ kannst du reinhören, damit du die richtige Version erwischst.</li>
+  <li>Markiere genau einen Song als <b>😳 Guilty Pleasure</b> und, wenn du willst, ein paar Songs als <b>🔀 Plot Twist</b> (1 pro 7 Songs, bei 15 Songs also 2). Was das ist, steht im nächsten Abschnitt.</li>
+  <li><b>📖 Anekdote (freiwillig):</b> Über 📖 kannst du zu einem Song eine kurze Geschichte schreiben, z. B. „Lief, als ich mir beim Skifahren das Bein gebrochen habe“. Im Spiel sieht das andere Team, dass es eine gibt, und darf sie erraten.</li>
+  <li>Alles wird sofort gespeichert. Du kannst jederzeit wiederkommen und deine Liste ändern.</li>
+</ol>
+<p class="muted">Niemand sonst sieht deine Liste. Derselbe Song darf auch bei anderen Personen stehen. Ein Cover oder ein Remix zählt als eigener Song. Bereits gespielte Songs kommen nie wieder dran, für spätere Runden brauchst du also wieder genug neue.</p>
+
+<h2>2. Guilty Pleasure und Plot Twist: wozu?</h2>
+<div class="cards">
+  <div class="card"><span class="t">😳 Guilty Pleasure (genau einer)</span>
+    <b>Was:</b> Ein Song, den du heimlich liebst, für den du dich aber ein bisschen schämst. Einer, den niemand von dir erwarten würde.<br>
+    <b>Was passiert:</b> Erkennt das andere Team trotzdem, dass er von dir ist, bekommt es <b>doppelt so viele Karten</b>. Liegt es falsch, passiert nichts Besonderes.<br>
+    <b>Ziel:</b> Ein lustiger Enthüllungsmoment, und eine Belohnung für alle, die dich wirklich gut kennen. Für dich heißt das: Wähle etwas, das wirklich niemand mit dir verbindet, sonst schenkst du dem anderen Team eine Doppelkarte.</div>
+  <div class="card"><span class="t">🔀 Plot Twist (1 pro 7 Songs, freiwillig)</span>
+    <b>Was:</b> Ein Song, der wirklich von dir ist, den dir aber <b>niemand zutrauen würde</b>, weil er überhaupt nicht nach dir klingt.<br>
+    <b>Beispiel:</b> Kim liebt Schlager, mag aber auch einen bestimmten Heavy-Metal-Song. Den nimmt sie in ihre Liste. Das andere Team hört ihn und denkt: „Der ist sicher nicht von Kim.“<br>
+    <b>Was passiert:</b> Tippt das andere Team auf jemand anderen, bekommt es keine Karte und <b>dein Team bekommt 1 Karte</b>. Durchschaut es den Plot Twist und tippt auf dich, bekommt es die Karte und zusätzlich <b>1 Chip</b>.<br>
+    <b>Ziel:</b> Das andere Team auf die falsche Fährte locken und so selbst Karten holen.</div>
+</div>
+
+<h2>3. Teams und Ziel</h2>
+<ul>
+  <li>Zwei Teams (bei uns 3 gegen 4), alle sitzen zusammen. Gespielt wird über einen Laptop, den alle sehen.</li>
+  <li><b>Karten</b> sind die Punkte: eine richtige Zuordnung = 1 Karte. Wer zuerst die Zielanzahl erreicht (normal 10), gewinnt.</li>
+  <li><b>Chips</b> sind Hilfsmittel. Jedes Team startet mit 2 Chips.</li>
+</ul>
+
+<h2>4. Ein Zug</h2>
+<p>Die Teams sind abwechselnd dran. Der Laptop wählt zufällig eine Person aus dem <b>anderen</b> Team und einen ihrer Songs.</p>
+<ol>
+  <li><b>Ereigniskarte?</b> In manchen Zügen kommt eine Ereigniskarte (siehe unten). Wie oft jede Karte kommt, wird vor dem Spiel eingestellt.</li>
+  <li><b>Song hören.</b> So lange ihr wollt, ganz ohne Zeitdruck.</li>
+  <li><b>Titel und Interpret.</b> Sagt laut, was ihr glaubt, dann wird aufgelöst. Angezeigt werden nur Titel und Interpret, nicht wem der Song gehört. Beides richtig gibt <b>+1 Chip</b>. Ihr könnt das auch erst nach dem Zuordnen auflösen.</li>
+  <li><b>Chips einsetzen (freiwillig).</b>
+    <ul>
+      <li><b>Person streichen:</b> 1 Chip. Der Laptop streicht eine falsche Person. Es bleiben immer mindestens 2 übrig.</li>
+      <li><b>Wetten:</b> 1 bis 3 Chips setzen. Ist die Zuordnung richtig, gibt es den Einsatz zusätzlich dazu. Ist sie falsch, ist er weg.</li>
+    </ul></li>
+  <li><b>Zuordnen.</b> Ihr tippt die Person an, der der Song gehört.</li>
+  <li><b>Auflösung.</b> Ihr seht, wem der Song gehört und ob er Guilty Pleasure oder Plot Twist war. Gibt es eine <b>📖 Anekdote</b>, ratet ihr laut, welche Geschichte dahintersteckt, dann wird sie aufgedeckt. Dann ist das andere Team dran.</li>
+</ol>
+
+<h2>5. Wertung im Überblick</h2>
+<table>
+  <tr><th style="width:28%">Regel</th><th>Was passiert</th></tr>
+  <tr><td>✅ Richtig zugeordnet</td><td><b>1 Karte</b>.</td></tr>
+  <tr><td>😳 Guilty Pleasure</td><td>Richtig zugeordnet: <b>2 Karten</b> statt 1. Falsch: nichts Zusätzliches.</td></tr>
+  <tr><td>🔀 Plot Twist</td><td>Durchschaut: die Karte und <b>+1 Chip</b> für das ratende Team. Drauf reingefallen: <b>+1 Karte</b> für das Team, dem der Song gehört.</td></tr>
+  <tr><td>📖 Anekdote erraten</td><td>Normal <b>+2 Chips</b> (einstellbar: 1 Chip, 2 Chips oder 1 Karte). Steht schon beim Raten dabei, ob es eine Anekdote gibt.</td></tr>
+  <tr><td>👥 Song gehört mehreren</td><td>Mehrere Personen im anderen Team haben denselben Song. Schaltet „gehört mehreren Personen“ ein und tippt alle an, die ihr meint. <b>Jede richtig genannte Person = 1 Karte</b>. Beispiel: Der Song gehört 3 Personen. Ihr nennt 2 davon: <b>2 Karten</b>. Ihr nennt alle 3: <b>3 Karten</b>. Ist <b>auch nur eine falsche Person</b> dabei: <b>gar nichts</b>. Ist der Song das Guilty Pleasure einer genannten Person, zählt diese Person doppelt.</td></tr>
+</table>
+
+<h2>6. Ereigniskarten</h2>
+<div class="cards">
+  <div class="card"><span class="t">🤹 Pantomime</span>Eine Person aus eurem Team lässt sich den Titel kurz anzeigen (alle anderen schauen weg) und stellt ihn pantomimisch dar, ohne zu sprechen oder zu summen. Ihr habt <b>30 Sekunden</b>. Nur wenn ihr den Titel erratet, dürft ihr zuordnen. Sonst kommt der Song zurück in den Stapel.</div>
+  <div class="card"><span class="t">🎶 Summen</span>Eine Person aus eurem Team hört den Song allein über Kopfhörer und summt die Melodie, ohne Worte. Ihr habt <b>30 Sekunden</b> für den Titel.<br><b>Erraten:</b> Alle hören den Song, dann ordnet ihr zu.<br><b>Nicht erraten:</b> Ihr dürft trotzdem zuordnen, aber ohne den Song zu hören. Mitreden dürfen nur die, die bloß das Summen kennen. Die summende Person hält sich raus.</div>
+  <div class="card"><span class="t">🎤 Singen</span>Wie Pantomime, nur gesungen: Eine Person lässt sich den Titel kurz anzeigen und singt den Song, <b>ohne ihn zu hören</b>. Kennt sie ihn nicht, wird frei erfunden. Nur den Titel singen gilt nicht. <b>30 Sekunden</b>, sonst kommt der Song zurück in den Stapel.</div>
+  <div class="card"><span class="t">⏱️ Intro</span>Für Titel und Interpret zählen nur die <b>ersten 5 Sekunden</b>. Wer es dann schon weiß, bekommt <b>2 Chips</b> statt 1. Danach läuft der Song normal weiter.</div>
+  <div class="card"><span class="t">💬 Ein-Wort-Hinweis</span>Jede Person aus dem anderen Team sagt reihum ein Wort, warum der Song zu ihr passt. Nur wem der Song gehört, meint es ehrlich, alle anderen bluffen.</div>
+  <div class="card"><span class="t">🤫 Geheimabstimmung <span class="muted">(optional)</span></span>Alle im Team tippen verdeckt, das Team nimmt den Mehrheitstipp. Haben alle gleich und richtig getippt: <b>+1 Chip</b>.</div>
+  <div class="card" style="grid-column: span 2"><span class="t">🎛️ Filterkarten</span>Ihr hört nicht den normalen Song, sondern eine verfremdete 30-Sekunden-Hörprobe. Titel und Interpret erkannt: <b>2 Chips</b>. In der Auflösung läuft der Song normal.<br>
+    ⏪ <b>Rückwärts</b> · ⏩ <b>Turbo</b> (viel zu schnell) · 🐌 <b>Zeitlupe</b> (viel zu langsam)<br>
+    🤖 <b>Stimmverzerrer</b>: ein zufälliger Verzerrer (viel höher, viel tiefer, Baby, Quietsch-Kaktus, Alien, Wackelkassette). Welcher, verrät erst die Auflösung.<br>
+    🎸 <b>Wenig Gesang</b>: Der Gesang wird so gut es geht herausgefiltert. Je nach Song hört man noch etwas davon.</div>
+  <div class="card" style="grid-column: span 2"><span class="t">⚙️ Pro Abend einstellbar</span>Zielanzahl Karten, die Wahrscheinlichkeit für jede einzelne Ereigniskarte (0 % = kommt nie), Belohnung für Anekdoten, Zeit für Pantomime, Singen und Summen, Startchips, höchster Wett-Einsatz und ob man Chips gegen Karten tauschen darf.</div>
+</div>
+
+</body></html>

@@ -22,6 +22,7 @@ import { maxPlotTwists } from "../spielen/logic.js";
 const app = document.getElementById("app");
 const userbar = document.getElementById("userbar");
 const ANLEGEN_URL = new URL("../anlegen/", location.href).href;
+const REGELN_URL = new URL("../regeln/", location.href).href;
 const SPIELEN_URL = new URL("../spielen/", location.href).href;
 const SECTIONS = ["uebersicht", "konten", "test"];
 
@@ -77,7 +78,8 @@ async function act(fn) {
 function inviteText(inv) {
   return `Hallo ${inv.name}! Für „Wer hört denn sowas?“ legst du hier deine Songliste an:\n` +
     `${ANLEGEN_URL}\n\nBenutzername: ${inv.username}\nPasswort: ${inv.password}\n\n` +
-    `Bitte mindestens ${CONFIG.MIN_SONGS} Songs aussuchen, die zu dir passen. Viel Spaß!`;
+    `Bitte mindestens ${CONFIG.MIN_SONGS} Songs aussuchen, die zu dir passen, und niemandem deine Liste zeigen.\n` +
+    `Die Spielregeln (immer aktuell, auch als PDF): ${REGELN_URL}\n\nViel Spaß!`;
 }
 
 function slugify(name) {

@@ -107,6 +107,7 @@ function render() {
           h("li", {}, `🔀 Plot Twist (freiwillig, 1 pro ${PLOT_TWIST_EVERY} Songs in deiner Liste, bei ${CONFIG.MIN_SONGS} Songs also ${maxPlotTwists(CONFIG.MIN_SONGS)}): ein Song, den du wirklich magst, den dir aber niemand zutrauen würde, weil er überhaupt nicht nach dir klingt. Ziel: das andere Team auf die falsche Fährte locken. Ordnet es ihn falsch zu, bekommt dein Team 1 Karte. Durchschaut es den Plot Twist, bekommt es die Karte und zusätzlich 1 Chip.`),
           h("li", {}, "📖 Anekdote (freiwillig): Über 📖 kannst du zu einem Song eine kurze Geschichte schreiben. Im Spiel sieht das andere Team, dass es eine Anekdote gibt, und bekommt eine Belohnung, wenn es sie errät."),
           h("li", {}, "Alles wird sofort gespeichert. Du kannst jederzeit wiederkommen und weitermachen."),
+          h("li", {}, "Alle Spielregeln: ", h("a", { href: "../regeln/" }, "📖 Spielregeln (auch als PDF)")),
           h("li", {}, "Schon gespielte Songs kommen nicht wieder dran. Für die nächste Runde brauchst du wieder genug ungespielte."),
         ),
       ),

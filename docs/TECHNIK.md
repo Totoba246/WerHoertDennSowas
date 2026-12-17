@@ -33,6 +33,8 @@ Browser (GitHub Pages)                    Supabase
 | Datei | Inhalt |
 | --- | --- |
 | `index.html` | Startseite mit Links |
+| `regeln/index.html` | Spielregeln für alle Mitspieler (Webseite, im Menü verlinkt) |
+| `regeln/Wer-hoert-denn-sowas_Spielanleitung.pdf` | Dieselben Regeln als PDF, erzeugt mit `tools/pdf.sh` |
 | `assets/config.js` | Supabase-URL, Publishable key, Mindestzahl Songs, optional Spotify Client ID |
 | `assets/api.js` | Gemeinsamer Code: `rpc()` für Datenbank-Aufrufe, Login, Suche, Menüleiste, Dialoge |
 | `assets/style.css` | Aussehen aller Seiten |
@@ -114,6 +116,13 @@ steht nur, dass es eine gibt; aufgedeckt wird sie in der Auflösung
 Neue Ereigniskarte? In `EVENT_CARDS` (logic.js) eintragen und in
 `DEFAULT_SETTINGS.eventWeights` eine Wahrscheinlichkeit ergänzen. Braucht sie eigenes
 Verhalten, in `spielen.js` bei `viewGuess`/`viewTimed` ergänzen.
+
+## Spielregeln ändern
+
+Die Regeln für Mitspieler stehen in `regeln/index.html`. Nach einer Änderung
+`tools/pdf.sh` ausführen (braucht Chrome), damit die PDF daneben neu entsteht,
+und beide Dateien committen. Die Einladung verlinkt die Regeln-Seite, so sind
+alle automatisch auf dem neuesten Stand.
 
 ## Datenbank-Updates
 
