@@ -61,11 +61,15 @@ create table if not exists public.songs (
   preview_url text,
   is_joker    boolean not null default false,
   is_bluff    boolean not null default false,
+  anecdote    text check (anecdote is null or char_length(anecdote) <= 500),
   created_at  timestamptz not null default now(),
   unique (account_id, spotify_id),
   check (not (is_joker and is_bluff))
 );
 -- Höchstens ein Guilty Pleasure pro Person.
+-- Für Datenbanken, die vor dem 17.12.2026 angelegt wurden:
+alter table public.songs add column if not exists anecdote text
+  check (anecdote is null or char_length(anecdote) <= 500);
 create unique index if not exists songs_one_joker_per_account
   on public.songs (account_id) where is_joker;
 create index if not exists songs_spotify_idx on public.songs (spotify_id);
@@ -241,7 +245,7 @@ language sql security definer set search_path = public, extensions
 as $$
   select coalesce(json_agg(x order by x.created_at), '[]'::json) from (
     select s.id, s.spotify_id, s.title, s.artist, s.album, s.cover_url, s.preview_url,
-           s.is_joker, s.is_bluff, s.created_at,
+           s.is_joker, s.is_bluff, s.anecdote, s.created_at,
            exists (select 1 from public.plays p where p.song_id = s.id) as played
       from public.songs s where s.account_id = p_account_id
   ) x;
@@ -292,6 +296,22 @@ declare t public.accounts;
 begin
   t := public._target_account(p_token, p_account_id);
   delete from public.songs where id = p_song_id and account_id = t.id;
+  return public._songs_json(t.id);
+end $$;
+
+-- Anekdote zu einem Song speichern (leer = löschen). Höchstens 500 Zeichen.
+create or replace function public.set_song_anecdote(p_token text, p_song_id uuid, p_text text, p_account_id uuid default null)
+returns json
+language plpgsql security definer set search_path = public, extensions
+as $$
+declare t public.accounts; txt text := nullif(btrim(coalesce(p_text, '')), '');
+begin
+  t := public._target_account(p_token, p_account_id);
+  if txt is not null and char_length(txt) > 500 then
+    raise exception 'Die Anekdote ist zu lang (höchstens 500 Zeichen).';
+  end if;
+  update public.songs set anecdote = txt where id = p_song_id and account_id = t.id;
+  if not found then raise exception 'Song nicht gefunden.'; end if;
   return public._songs_json(t.id);
 end $$;
 
@@ -532,7 +552,7 @@ begin
   foreach f in array array[
     'login(text,text)', 'logout(text)', 'me(text)', 'change_password(text,text,text)',
     'my_songs(text,uuid)', 'add_song(text,json,uuid)', 'remove_song(text,uuid,uuid)',
-    'set_song_flag(text,uuid,text,uuid)',
+    'set_song_flag(text,uuid,text,uuid)', 'set_song_anecdote(text,uuid,text,uuid)',
     'admin_list_accounts(text)', 'admin_create_account(text,text,text,text,boolean)',
     'admin_reset_password(text,uuid,text)', 'admin_delete_account(text,uuid)',
     'admin_reset_played(text,uuid)',

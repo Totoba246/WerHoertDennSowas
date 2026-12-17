@@ -42,6 +42,8 @@ Browser (GitHub Pages)                    Supabase
 | `spielen/spielen.js` | Ablauf am Spieleabend (Bildschirme, Knöpfe, Speichern) |
 | `spielen/logic.js` | **Die Spielregeln** als reine Funktionen (wer bekommt was) |
 | `spielen/player.js` | Abspielen: Spotify-Embed oder Web Playback SDK |
+| `spielen/effects.js` | Filterkarten: Apple-Hörprobe laden und mit der Web Audio API verfremden (Tempo, Verzerrer) |
+| `spielen/dsp.js` | Audio-Rechnungen ohne Browser: rückwärts, Gesang/Musik trennen (Mitte-Seite-Trick per FFT) |
 | `supabase/schema.sql` | Tabellen, Funktionen, Rechte |
 | `supabase/functions/spotify-search/index.ts` | Edge Function für die Suche |
 | `tests/` | Lokale Tests (siehe unten) |
@@ -52,7 +54,7 @@ Browser (GitHub Pages)                    Supabase
 | --- | --- |
 | `accounts` | Konten: Benutzername, Anzeigename, verschlüsseltes Passwort, Rolle (`admin`/`player`), `is_test` |
 | `sessions` | Login-Tokens (60 Tage gültig) |
-| `songs` | Songs je Konto: Spotify-ID, Titel, Interpret, Cover, `is_joker`, `is_bluff` |
+| `songs` | Songs je Konto: Spotify-ID, Titel, Interpret, Cover, `is_joker`, `is_bluff`, `anecdote` (optional, max. 500 Zeichen, gespeichert über `set_song_anecdote`) |
 | `games` | Spiele: Einstellungen, Teams, Spielstand als JSON, Status |
 | `plays` | Welcher Song (welcher Person) gespielt wurde. Gilt über alle Spiele. |
 
@@ -71,8 +73,10 @@ besser nichts von Hand, außer du weißt genau, was du tust.
 
 Alle Regeln, die Karten und Chips verteilen, stehen in `spielen/logic.js`:
 
-- `drawEvent` zieht (mit der eingestellten Wahrscheinlichkeit) eine
-  Ereigniskarte aus den eingeschalteten Karten.
+- `drawEvent` zieht eine Ereigniskarte. Jede Karte hat in
+  `settings.eventWeights` ihre eigene Wahrscheinlichkeit pro Zug in Prozent
+  (0 = aus). Ist die Summe über 100, kommt immer eine Karte, anteilig.
+  Ältere Spielstände (eine Gesamtchance + Schalter) rechnet `mergeSettings` um.
 - `pickSong` wählt erst zufällig eine Person aus dem Gegnerteam, die noch
   ungespielte Songs hat, dann einen ihrer Songs.
 - `strikeOption` streicht eine falsche Person; es bleiben immer mindestens 2.
@@ -91,8 +95,21 @@ trotzdem zuordnen, aber der Player bleibt versteckt (`hummedOnly`), keine
 Chips für Titel, kein Streichen und keine Wette. Summen erraten → alle
 hören den Song, dann zuordnen.
 
+Filterkarten (`filter: true` in `EVENT_CARDS`): Spotify gibt den Ton wegen
+Kopierschutz nicht heraus, deshalb lädt `effects.js` die 30-Sekunden-Hörprobe
+von Apple (dieselbe wie beim Reinhören auf der Anlegen-Seite) per `fetch` und
+bearbeitet sie mit der Web Audio API. Gesang/Musik trennen ist ein Näherungs-
+verfahren (was links und rechts gleich klingt = Gesang); je nach Abmischung
+klappt es gut oder nur halb. Verzerrer: Liste `DISTORTERS` in logic.js, Klang
+in `buildDistorter` (effects.js). Titel und Interpret erkannt = `titleChips` (2).
+
+Anekdoten: `describeSong` liefert `anecdotes: [{owner, text}]`. Beim Raten
+steht nur, dass es eine gibt; aufgedeckt wird sie in der Auflösung
+(`anecdoteBox` in spielen.js). Belohnung: `settings.anecdoteReward`
+(`ANECDOTE_REWARDS` in logic.js).
+
 Neue Ereigniskarte? In `EVENT_CARDS` (logic.js) eintragen und in
-`DEFAULT_SETTINGS.events` einen Schalter ergänzen. Braucht sie eigenes
+`DEFAULT_SETTINGS.eventWeights` eine Wahrscheinlichkeit ergänzen. Braucht sie eigenes
 Verhalten, in `spielen.js` bei `viewGuess`/`viewTimed` ergänzen.
 
 ## Datenbank-Updates
@@ -103,6 +120,7 @@ Datei mit Datum. Die einmal komplett in Supabase → **SQL Editor** einfügen un
 frische Einrichtung reicht also `schema.sql` allein).
 
 - `2026-12-13_plot_twist.sql`: Plot-Twist-Grenze 1 pro 7 Songs statt fest 2.
+- `2026-12-17_anekdoten.sql`: Spalte `anecdote` und Funktion `set_song_anecdote`.
 
 ## Fehlersuche
 
@@ -119,6 +137,7 @@ frische Einrichtung reicht also `schema.sql` allein).
 ## Lokale Tests (für Entwicklung)
 
 - `node tests/logic.test.mjs` prüft die Spielregeln (kein Internet nötig).
+- `node tests/dsp.test.mjs` prüft die Audio-Filter (rückwärts, Gesang/Musik trennen) mit künstlichen Tönen.
 - `tests/db_test.sql` prüft die Datenbank-Funktionen gegen ein **lokales**
   Postgres (nicht in Supabase ausführen!).
 

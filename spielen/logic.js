@@ -29,12 +29,57 @@ export const EVENT_CARDS = [
     id: "geheim", name: "Geheimabstimmung", icon: "🤫",
     text: "Jede Person aus eurem Team tippt verdeckt (z. B. auf Zetteln). Ihr müsst den Mehrheitstipp nehmen. Haben alle gleich und richtig getippt, gibt es 1 Chip extra.",
   },
+  // ---- Filterkarten: Ihr hört nur die 30-Sekunden-Hörprobe, verfremdet.
+  // Titel und Interpret erkannt = 2 Chips statt 1. Bei der Auflösung läuft der Song normal.
+  {
+    id: "rueckwaerts", name: "Rückwärts", icon: "⏪", filter: true, titleChips: 2,
+    text: "Der Song läuft rückwärts. Erkennt ihr ihn trotzdem?",
+  },
+  {
+    id: "schneller", name: "Turbo", icon: "⏩", filter: true, titleChips: 2,
+    text: "Der Song läuft viel zu schnell (und dadurch auch höher).",
+  },
+  {
+    id: "langsamer", name: "Zeitlupe", icon: "🐌", filter: true, titleChips: 2,
+    text: "Der Song läuft viel zu langsam (und dadurch auch tiefer).",
+  },
+  {
+    id: "verzerrer", name: "Stimmverzerrer", icon: "🤖", filter: true, titleChips: 2,
+    text: "Der Song läuft durch einen zufälligen Verzerrer. Welcher es ist, verrät die Auflösung.",
+  },
+  {
+    id: "instrumental", name: "Nur Instrumental", icon: "🎸", filter: true, titleChips: 2,
+    text: "Der Gesang wird so gut es geht herausgefiltert. Ihr hört (fast) nur die Musik.",
+  },
+  {
+    id: "gesang", name: "Nur Gesang", icon: "🎤", filter: true, titleChips: 2,
+    text: "Die Musik wird so gut es geht herausgefiltert. Ihr hört (fast) nur die Stimme.",
+  },
+  {
+    id: "gesangverzerrt", name: "Gesang + Verzerrer", icon: "👽", filter: true, titleChips: 2,
+    text: "Nur die Stimme, und die läuft auch noch durch einen zufälligen Verzerrer. Viel Glück!",
+  },
+];
+
+// Verzerrer für „Stimmverzerrer“ und „Gesang + Verzerrer“. Einer wird zufällig gezogen.
+export const DISTORTERS = [
+  { id: "roboter", name: "Roboter" },
+  { id: "alien", name: "Alien" },
+  { id: "telefon", name: "Altes Telefon" },
+  { id: "unterwasser", name: "Unterwasser" },
+  { id: "megafon", name: "Megafon" },
+  { id: "wackel", name: "Wackelkassette" },
+  { id: "halle", name: "Riesenhalle" },
 ];
 
 export const DEFAULT_SETTINGS = {
   targetCards: 10,        // Zielanzahl Karten, gleich für beide Teams
-  eventChance: 25,        // Prozent Wahrscheinlichkeit für eine Ereigniskarte pro Zug
-  events: { pantomime: true, summen: true, intro: true, einwort: true, geheim: false },
+  // Wahrscheinlichkeit pro Zug in Prozent, je Ereigniskarte. 0 = Karte aus.
+  // Der Rest bis 100 % ist „keine Ereigniskarte“.
+  eventWeights: {
+    pantomime: 5, summen: 4, intro: 4, einwort: 4, geheim: 0,
+    rueckwaerts: 2, schneller: 2, langsamer: 2, verzerrer: 2, instrumental: 2, gesang: 2, gesangverzerrt: 1,
+  },
   eventSeconds: 30,       // Zeit für Pantomime und Summen
   introSeconds: 5,        // So lange läuft das Intro
   titleShowSeconds: 4,    // So lange wird der Titel bei Pantomime angezeigt
@@ -42,18 +87,55 @@ export const DEFAULT_SETTINGS = {
   maxBet: 3,
   exchange: false,        // Chips gegen Karten tauschen erlaubt?
   exchangeRate: 5,        // so viele Chips für 1 Karte
+  anecdoteReward: "2chips", // Anekdote erraten: "1chip", "2chips" oder "1card"
+};
+
+export const ANECDOTE_REWARDS = {
+  "1chip": { label: "1 Chip", chips: 1, cards: 0 },
+  "2chips": { label: "2 Chips", chips: 2, cards: 0 },
+  "1card": { label: "1 Karte", chips: 0, cards: 1 },
 };
 
 export function mergeSettings(s) {
-  return { ...DEFAULT_SETTINGS, ...(s || {}), events: { ...DEFAULT_SETTINGS.events, ...(s?.events || {}) } };
+  const out = { ...DEFAULT_SETTINGS, ...(s || {}) };
+  if (s?.eventWeights) {
+    out.eventWeights = { ...DEFAULT_SETTINGS.eventWeights, ...s.eventWeights };
+  } else if (s?.events || s?.eventChance != null) {
+    // Ältere Spiele: eine Gesamt-Wahrscheinlichkeit + Schalter je Karte.
+    // Umrechnen: gleichmäßig auf die eingeschalteten Karten verteilen, neue Karten aus.
+    const on = Object.keys(s.events || {}).filter((id) => s.events[id]);
+    const chance = s.eventChance ?? 25;
+    out.eventWeights = Object.fromEntries(EVENT_CARDS.map((c) => [c.id, on.includes(c.id) ? chance / on.length : 0]));
+  } else {
+    out.eventWeights = { ...DEFAULT_SETTINGS.eventWeights };
+  }
+  delete out.events; delete out.eventChance;
+  return out;
+}
+
+// Summe der Wahrscheinlichkeiten aller Ereigniskarten (in %).
+export function eventTotal(settings) {
+  return EVENT_CARDS.reduce((sum, c) => sum + Math.max(0, Number(settings.eventWeights?.[c.id]) || 0), 0);
 }
 
 // Zieht (oder nicht) eine Ereigniskarte. rng() liefert 0..1.
+// Jede Karte hat ihre eigene Wahrscheinlichkeit pro Zug. Ist die Summe
+// über 100 %, kommt in jedem Zug eine Karte, anteilig nach den Werten.
 export function drawEvent(settings, rng = Math.random) {
-  const enabled = EVENT_CARDS.filter((c) => settings.events?.[c.id]);
-  if (!enabled.length) return null;
-  if (rng() * 100 >= settings.eventChance) return null;
-  return enabled[Math.floor(rng() * enabled.length)].id;
+  const total = eventTotal(settings);
+  if (total <= 0) return null;
+  let r = rng() * Math.max(100, total);
+  for (const c of EVENT_CARDS) {
+    const w = Math.max(0, Number(settings.eventWeights?.[c.id]) || 0);
+    if (r < w) return c.id;
+    r -= w;
+  }
+  return null;
+}
+
+// Zufälliger Verzerrer (für die Verzerrer-Karten).
+export function pickDistorter(rng = Math.random) {
+  return DISTORTERS[Math.floor(rng() * DISTORTERS.length)].id;
 }
 
 // pool: [{id, display_name, songs:[{id, spotify_id, title, artist, played, is_joker, is_bluff, ...}]}]
@@ -77,6 +159,7 @@ export function pickSong(pool, opponentIds, playedNow = new Set(), rng = Math.ra
 export function describeSong(pool, opponentIds, spotifyId) {
   const owners = [];
   let base = null, jokerOwners = [], bluffOwners = [];
+  const anecdotes = [];
   for (const p of pool) {
     if (!opponentIds.includes(p.id)) continue;
     const s = p.songs.find((x) => x.spotify_id === spotifyId);
@@ -85,12 +168,13 @@ export function describeSong(pool, opponentIds, spotifyId) {
     owners.push(p.id);
     if (s.is_joker) jokerOwners.push(p.id);
     if (s.is_bluff) bluffOwners.push(p.id);
+    if (s.anecdote) anecdotes.push({ owner: p.id, text: s.anecdote });
   }
   if (!base) return null;
   return {
     spotify_id: spotifyId, title: base.title, artist: base.artist, album: base.album,
     cover_url: base.cover_url, preview_url: base.preview_url,
-    owners, jokerOwners, bluffOwners,
+    owners, jokerOwners, bluffOwners, anecdotes,
   };
 }
 

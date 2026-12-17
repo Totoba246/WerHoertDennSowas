@@ -41,6 +41,15 @@ begin
   begin perform set_song_flag(anna, (r->2->>'id')::uuid, 'bluff'); raise exception 'FEHLER 2 Plot Twists bei 3 Songs';
   exception when raise_exception then if sqlerrm like 'FEHLER%' then raise; end if; end;
 
+  -- Anekdote: speichern, anzeigen, zu lang, löschen
+  r := set_song_anecdote(anna, (r->0->>'id')::uuid, '  Lief auf unserer Abifahrt  ');
+  if r->0->>'anecdote' <> 'Lief auf unserer Abifahrt' then raise exception 'FEHLER Anekdote %', r->0->>'anecdote'; end if;
+  begin perform set_song_anecdote(anna, (r->0->>'id')::uuid, repeat('x', 501)); raise exception 'FEHLER Anekdote zu lang';
+  exception when raise_exception then if sqlerrm like 'FEHLER%' then raise; end if; end;
+  r := set_song_anecdote(anna, (r->0->>'id')::uuid, '   ');
+  if r->0->>'anecdote' is not null then raise exception 'FEHLER Anekdote nicht gelöscht'; end if;
+  r := set_song_anecdote(anna, (r->0->>'id')::uuid, 'Bleibt stehen');
+
   -- Fremde Liste nur als Admin
   ben := login('ben', 'ben123')->>'token';
   begin perform my_songs(ben, a_id); raise exception 'FEHLER fremde Liste';

@@ -54,6 +54,7 @@ button:disabled { opacity: .4; cursor: default; }
 .badge.admin { background: #7c5cff33; color: #b9a8ff; }
 .badge.joker { background: #ff4f8b33; color: #ff8ab2; }
 .badge.bluff { background: #39b8ff33; color: #8fd6ff; }
+.badge.anecdote { background: #ffb34733; color: #ffd08a; }
 .badge.played { background: #ffffff14; color: var(--muted); }
 .badge.ok { background: #2ecc8f33; color: var(--ok); }
 
@@ -143,3 +144,5 @@ dialog.modal::backdrop { background: #000b; backdrop-filter: blur(2px); }
 .pstat .row { justify-content: space-between; }
 .linkbtn { background: none; border: 0; padding: 0; color: var(--text); font-weight: 600; cursor: pointer; text-align: left; }
 .linkbtn:hover { color: var(--accent2); text-decoration: underline; }
+.anecdote-text { display: block; color: #ffd08a; font-style: italic; margin-top: 2px; white-space: pre-wrap; }
+.modal textarea { width: 100%; box-sizing: border-box; }

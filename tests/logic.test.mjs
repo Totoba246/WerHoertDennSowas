@@ -1,7 +1,7 @@
 // Tests für die Spielregeln. Ausführen mit:  node tests/logic.test.mjs
 import assert from "node:assert/strict";
 import {
-  evaluateGuess, pickSong, describeSong, strikeOption, drawEvent, mergeSettings, maxPlotTwists,
+  evaluateGuess, pickSong, describeSong, strikeOption, drawEvent, mergeSettings, maxPlotTwists, eventTotal, EVENT_CARDS,
 } from "../spielen/logic.js";
 
 let n = 0;
@@ -84,11 +84,33 @@ test("strikeOption lässt mindestens 2 übrig und streicht nie den Besitzer", ()
   assert.equal(strikeOption(["a", "b", "c", "d"], ["a", "b"], ["c"]), "d");
   assert.equal(strikeOption(["a", "b", "c"], ["a", "b", "c"], []), null);
 });
-test("drawEvent respektiert Wahrscheinlichkeit und Schalter", () => {
-  const s = mergeSettings({ eventChance: 0 });
-  for (let i = 0; i < 50; i++) assert.equal(drawEvent(s), null);
-  const all = mergeSettings({ eventChance: 100, events: { pantomime: false, summen: false, intro: false, einwort: true, geheim: false } });
-  for (let i = 0; i < 50; i++) assert.equal(drawEvent(all), "einwort");
+test("drawEvent: Wahrscheinlichkeit je Karte", () => {
+  const off = mergeSettings({ eventWeights: Object.fromEntries(EVENT_CARDS.map((c) => [c.id, 0])) });
+  for (let i = 0; i < 50; i++) assert.equal(drawEvent(off), null);
+  const only = mergeSettings({ eventWeights: { ...Object.fromEntries(EVENT_CARDS.map((c) => [c.id, 0])), rueckwaerts: 100 } });
+  for (let i = 0; i < 50; i++) assert.equal(drawEvent(only), "rueckwaerts");
+  // 30 % Pantomime, 10 % Turbo, Rest nichts: grob prüfen mit festen Zufallszahlen
+  const mix = mergeSettings({ eventWeights: { ...Object.fromEntries(EVENT_CARDS.map((c) => [c.id, 0])), pantomime: 30, schneller: 10 } });
+  assert.equal(drawEvent(mix, () => 0.10), "pantomime");
+  assert.equal(drawEvent(mix, () => 0.35), "schneller");
+  assert.equal(drawEvent(mix, () => 0.50), null);
+  // Summe über 100 %: immer eine Karte
+  const over = mergeSettings({ eventWeights: { ...Object.fromEntries(EVENT_CARDS.map((c) => [c.id, 0])), intro: 80, gesang: 80 } });
+  assert.equal(drawEvent(over, () => 0.99), "gesang");
+  assert.equal(eventTotal(over), 160);
+});
+
+test("alte Einstellungen (Schalter + Gesamtchance) werden umgerechnet", () => {
+  const s = mergeSettings({ eventChance: 20, events: { pantomime: true, summen: false, intro: true, einwort: false, geheim: false } });
+  assert.equal(s.eventWeights.pantomime, 10); assert.equal(s.eventWeights.intro, 10);
+  assert.equal(s.eventWeights.summen, 0); assert.equal(s.eventWeights.rueckwaerts, 0);
+  assert.equal(s.events, undefined);
+});
+
+test("Anekdoten landen in describeSong", () => {
+  const p2 = [{ id: "x", songs: [song("S", { anecdote: "Lief bei meiner Hochzeit" })] }, { id: "y", songs: [song("S")] }];
+  const d = describeSong(p2, ["x", "y"], "S");
+  assert.deepEqual(d.anecdotes, [{ owner: "x", text: "Lief bei meiner Hochzeit" }]);
 });
 
 test("Plot Twists: 1 pro 7 Songs, mindestens 1", () => {

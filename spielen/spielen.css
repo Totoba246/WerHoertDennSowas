@@ -59,3 +59,14 @@ ul.lines { text-align: left; max-width: 520px; margin: 8px auto; }
 .switch > span { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .15s; }
 .multitoggle.on .switch { background: var(--warn); }
 .multitoggle.on .switch > span { left: 23px; }
+
+/* Wahrscheinlichkeit je Ereigniskarte */
+.weights { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 18px; }
+.weight { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; }
+.weight input { width: 70px; }
+
+/* Filterkarten und Anekdoten */
+.filterbox { text-align: center; }
+.anecdotebox { text-align: center; }
+blockquote.anecdote { margin: 8px auto; max-width: 560px; padding: 10px 14px; border-left: 4px solid #ffb347;
+  background: #ffb3471a; border-radius: 6px; font-style: italic; text-align: left; white-space: pre-wrap; }

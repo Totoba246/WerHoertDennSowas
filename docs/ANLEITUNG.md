@@ -58,6 +58,12 @@ Datei `supabase/updates/2026-12-13_plot_twist.sql` öffnen, alles kopieren,
 in Supabase → **SQL Editor** einfügen und **Run** drücken. Ohne dieses Update
 erlaubt die Datenbank weiterhin höchstens 2 Plot Twists, auch bei langen Listen.
 
+### Update 17.12.2026: Anekdoten (nur wenn die Datenbank schon vorher eingerichtet war)
+
+Genauso mit `supabase/updates/2026-12-17_anekdoten.sql`. Ohne dieses Update
+läuft alles wie bisher, nur das Speichern einer Anekdote meldet
+„Could not find the function set_song_anecdote“.
+
 ## 4. Alles allein testen
 
 1. Öffne <https://totoba246.github.io/WerHoertDennSowas/admin/> und logge dich
@@ -74,8 +80,9 @@ erlaubt die Datenbank weiterhin höchstens 2 Plot Twists, auch bei langen Listen
    reinhören, Songs hinzufügen, Guilty Pleasure und Plot Twist setzen.
 5. Menü **🏠 Übersicht** → **Testspiel**, verteile die Testpersonen auf zwei Teams (anklicken:
    Team 1 → Team 2 → nicht dabei) und starte. Spiel ein paar Züge durch.
-   Tipp: Unter „Regeln für dieses Spiel“ die Ereigniskarte auf 100 % stellen,
-   um alle Karten schnell zu sehen.
+   Tipp: Unter „Regeln für dieses Spiel“ die Prozente der Ereigniskarten so
+   hochsetzen, dass zusammen 100 % herauskommen, dann kommt in jedem Zug eine
+   Karte. Eine einzelne Karte auf 100 % und alle anderen auf 0 % zeigt nur diese.
 6. Danach unter **🧪 Testmodus** **Gespielt bei allen Testkonten zurücksetzen**,
    dann ist alles wieder wie neu. Laufende Testspiele kannst du auf der
    Spielen-Seite löschen.
@@ -117,6 +124,14 @@ aktuelle Liste. Doppelte Songs in der eigenen Liste verhindert die Seite.
    Bei **🎶 Summen**: Titel erraten → alle hören den Song und ordnen zu.
    Nicht erraten → **✗ Titel nicht erraten** drücken: Ihr ordnet trotzdem
    zu, aber ohne den Song zu hören, und die summende Person hält sich raus.
+   Bei **Filterkarten** (⏪ Rückwärts, ⏩ Turbo, 🐌 Zeitlupe, 🤖 Stimmverzerrer,
+   🎸 Nur Instrumental, 🎤 Nur Gesang, 👽 Gesang + Verzerrer): Der normale Player
+   ist versteckt, stattdessen **▶ Mit Filter abspielen**. Das ist die
+   30-Sekunden-Hörprobe von Apple, im Browser verfremdet. In der Auflösung läuft
+   der Song normal. Klappt ein Filter nicht, erscheint **Normal weiterspielen**.
+   Gibt es zu einem Song eine **📖 Anekdote**, steht das schon beim Raten da.
+   In der Auflösung: erst laut raten, dann **Anekdote aufdecken**, dann
+   **Erraten** oder **Nicht erraten**. Die Belohnung stellst du in den Regeln ein.
 5. Falsch geklickt? Bei jedem Team gibt es **Korrigieren** (Karten/Chips ±1).
 6. Seite neu geladen oder Laptop zugeklappt? Auf der Übersicht (oder unter
    🎲 Spielen) bei **Laufende Spiele** → **Fortsetzen**. Der Stand wird nach jedem Schritt
@@ -157,5 +172,6 @@ Browser direkt zu einem Spotify-Gerät macht (ganz ohne sichtbaren Player).
 | Suche: „Failed to fetch“ | Edge Function heißt nicht genau `spotify-search` oder ist nicht deployt. |
 | Player spielt nur 30 Sekunden | Im selben Browser bei open.spotify.com mit Premium einloggen. |
 | Player lädt gar nicht | Werbeblocker für die Seite ausschalten. |
+| Filterkarte: „Hörprobe konnte nicht geladen werden“ | Apple hat keine Hörprobe für den Song, oder der Browser/Werbeblocker blockt `itunes.apple.com`. „Normal weiterspielen“ drücken. Passiert es bei **jedem** Song, sag Bescheid. |
 
 Mehr Details zur Fehlersuche: [TECHNIK.md](TECHNIK.md).

@@ -309,7 +309,7 @@ async function deleteAccount(a) {
 //  Testdaten: legt 7 Testspieler an (falls nicht vorhanden) und füllt
 //  ihre Listen mit bekannten Songs. Einige Songs bekommen absichtlich
 //  zwei Personen, damit die Regel „ein Song, mehrere Personen“ testbar
-//  ist. Jede Person bekommt 1 Guilty Pleasure und 1 Plot Twist.
+//  ist. Jede Person bekommt 1 Guilty Pleasure, 1 Plot Twist und 2 Anekdoten.
 // ---------------------------------------------------------------------
 function testDataTools(tests) {
   const log = h("p", { class: "hint" }, testLogText);
@@ -369,6 +369,12 @@ async function createTestData(btn, log) {
       }
       if (!songs.some((s) => s.is_joker)) await rpc("set_song_flag", { p_song_id: songs[0].id, p_flag: "joker", p_account_id: acc.id });
       if (!songs.some((s) => s.is_bluff)) await rpc("set_song_flag", { p_song_id: songs[1].id, p_flag: "bluff", p_account_id: acc.id });
+      // Zwei Songs mit Anekdote, damit das Anekdoten-Raten testbar ist.
+      for (const k of [2, 3]) {
+        if (songs[k] && !songs[k].anecdote) {
+          await rpc("set_song_anecdote", { p_song_id: songs[k].id, p_text: `Testanekdote von ${p.name}: Lief auf der Klassenfahrt im Bus rauf und runter.`, p_account_id: acc.id });
+        }
+      }
     }
     testLogText = `Fertig: ${TEST_PLAYERS.length} Testspieler mit je etwa ${per} Songs.`;
     toast("Testdaten erzeugt");

@@ -16,7 +16,7 @@
 import { CONFIG } from "../assets/config.js";
 import { PLOT_TWIST_EVERY, maxPlotTwists } from "../spielen/logic.js";
 import {
-  rpc, h, fill, toast, currentAccount, renderLogin, renderUserBar, searchSpotify, applePreview, confirmDialog,
+  rpc, h, fill, toast, currentAccount, renderLogin, renderUserBar, searchSpotify, applePreview, confirmDialog, modal,
 } from "../assets/api.js";
 
 const app = document.getElementById("app");
@@ -105,6 +105,7 @@ function render() {
           h("li", {}, "Mit ▶ hörst du kurz rein, damit du die richtige Version erwischst."),
           h("li", {}, "😳 Guilty Pleasure (genau einer): ein Song, den du heimlich liebst, für den du dich aber ein bisschen schämst – den niemand von dir erwarten würde. Erkennt das andere Team trotzdem, dass er von dir ist, zählt er doppelt. Er macht das Raten schwerer und die Auflösung lustiger."),
           h("li", {}, `🔀 Plot Twist (freiwillig, 1 pro ${PLOT_TWIST_EVERY} Songs in deiner Liste, bei ${CONFIG.MIN_SONGS} Songs also ${maxPlotTwists(CONFIG.MIN_SONGS)}): ein Song, den du wirklich magst, den dir aber niemand zutrauen würde, weil er überhaupt nicht nach dir klingt. Ziel: das andere Team auf die falsche Fährte locken. Ordnet es ihn falsch zu, bekommt dein Team 1 Karte. Durchschaut es den Plot Twist, bekommt es die Karte und zusätzlich 1 Chip.`),
+          h("li", {}, "📖 Anekdote (freiwillig): Über 📖 kannst du zu einem Song eine kurze Geschichte schreiben. Im Spiel sieht das andere Team, dass es eine Anekdote gibt, und bekommt eine Belohnung, wenn es sie errät."),
           h("li", {}, "Alles wird sofort gespeichert. Du kannst jederzeit wiederkommen und weitermachen."),
           h("li", {}, "Schon gespielte Songs kommen nicht wieder dran. Für die nächste Runde brauchst du wieder genug ungespielte."),
         ),
@@ -167,19 +168,44 @@ function songRow(s) {
       h("b", {}, s.title,
         s.is_joker ? h("span", { class: "badge joker" }, "Guilty Pleasure") : null,
         s.is_bluff ? h("span", { class: "badge bluff" }, "Plot Twist") : null,
+        s.anecdote ? h("span", { class: "badge anecdote" }, "Anekdote") : null,
         s.played ? h("span", { class: "badge played" }, "schon gespielt") : null),
-      h("small", {}, s.artist + (s.album ? " · " + s.album : ""))),
+      h("small", {}, s.artist + (s.album ? " · " + s.album : "")),
+      s.anecdote ? h("small", { class: "anecdote-text" }, "📖 " + s.anecdote) : null,),
     h("button", { class: "icon", title: "Reinhören", onclick: () => togglePreview(li, s) }, "▶"),
     h("button", { class: `icon ${s.is_joker ? "on" : ""}`, title: "Guilty Pleasure (genau einer)",
       onclick: () => setFlag(s, s.is_joker ? "none" : "joker") }, "😳"),
     h("button", { class: `icon ${s.is_bluff ? "on" : ""}`, title: "Plot Twist (1 pro 7 Songs)",
       onclick: () => setFlag(s, s.is_bluff ? "none" : "bluff") }, "🔀"),
+    h("button", { class: `icon ${s.anecdote ? "on" : ""}`, title: "Anekdote (freiwillig)", onclick: () => editAnecdote(s) }, "📖"),
     h("button", { class: "icon", title: "Entfernen", onclick: async () => {
       if (!(await confirmDialog("Song entfernen?", `„${s.title}“ aus der Liste entfernen?`, { ok: "Entfernen", danger: true }))) return;
       act(async () => { songs = await rpc("remove_song", params({ p_song_id: s.id })); render(); });
     } }, "🗑"),
   );
   return li;
+}
+
+// Anekdote bearbeiten: kurze Geschichte zum Song, die das andere Team erraten kann.
+function editAnecdote(s) {
+  const ta = h("textarea", { rows: 4, maxlength: 500, placeholder: "z. B. Lief, als ich mir beim Skifahren das Bein gebrochen habe." });
+  ta.value = s.anecdote || "";
+  const count = h("small", { class: "muted" });
+  const upd = () => (count.textContent = `${ta.value.length}/500`);
+  ta.addEventListener("input", upd); upd();
+  const saveIt = (text) => act(async () => {
+    songs = await rpc("set_song_anecdote", params({ p_song_id: s.id, p_text: text }));
+    close(); render();
+    toast(text.trim() ? "Anekdote gespeichert" : "Anekdote gelöscht");
+  });
+  const close = modal(`📖 Anekdote zu „${s.title}“`, h("div", {},
+    h("p", { class: "hint" }, "Freiwillig: Eine kurze Geschichte, die du mit dem Song verbindest. Im Spiel sieht das ratende Team, dass es eine Anekdote gibt, und darf sie nach der Auflösung erraten. Verrate darin am besten nicht zu offensichtlich, dass es um dich geht."),
+    ta, count,
+    h("div", { class: "row", style: "justify-content:flex-end;margin-top:12px" },
+      s.anecdote ? h("button", { class: "badb", onclick: () => saveIt("") }, "Löschen") : null,
+      h("button", { class: "ghost", onclick: () => close() }, "Abbrechen"),
+      h("button", { class: "primary", onclick: () => saveIt(ta.value) }, "Speichern"))));
+  ta.focus();
 }
 
 function setFlag(s, flag) {
