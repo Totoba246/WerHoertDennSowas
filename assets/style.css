@@ -150,6 +150,6 @@ dialog.modal::backdrop { background: #000b; backdrop-filter: blur(2px); }
 @media (max-width: 560px) {
   ul.songs li { flex-wrap: wrap; }
   ul.songs li .meta { flex-basis: calc(100% - 58px); }
-  ul.songs li .meta b { white-space: normal; }
+  ul.songs li .meta b { white-space: normal; overflow: visible; }
   ul.songs li > .icon:first-of-type { margin-left: 58px; }
 }
