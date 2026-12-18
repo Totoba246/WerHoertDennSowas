@@ -45,6 +45,16 @@ Vorhandene Konten und Listen bleiben dabei erhalten.
    **„Verify JWT“ / „Enforce JWT Verification“ ausschalten** und speichern.
    Sonst lehnt Supabase jede Suche ab, weil wir ein eigenes Login benutzen.
 
+### Suchfunktion aktualisieren (Update 18.12.2026)
+
+Die neue Version merkt sich Spotify-Sperren, spart Anfragen und sagt, wie
+lange eine Sperre noch dauert (Admin → Übersicht → **Spotify-Suche: Jetzt prüfen**).
+1. Supabase → **Edge Functions** → `smooth-processor` → Reiter **Code**.
+2. Alles im Editor löschen, den aktuellen Inhalt von
+   [`supabase/functions/spotify-search/index.ts`](https://raw.githubusercontent.com/Totoba246/WerHoertDennSowas/main/supabase/functions/spotify-search/index.ts)
+   einfügen, **Deploy** klicken.
+3. Danach kurz unter **Details** prüfen, dass **Verify JWT** weiterhin aus ist.
+
 ## 3. GitHub Pages einschalten (einmalig)
 
 1. GitHub-Repo → **Settings** → **Pages**.

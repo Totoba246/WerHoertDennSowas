@@ -81,22 +81,24 @@ function blockedMessage(until) {
   return `Die Spotify-Suche ist gerade gesperrt, weil unser Kontingent bei Spotify für heute aufgebraucht ist. Das betrifft alle, nicht nur dich. Deine Liste ist sicher gespeichert. Nächster Versuch ab ${time} Uhr, sonst einfach später nochmal.`;
 }
 
-export async function searchSpotify(q) {
+export async function searchSpotify(q, { force = false } = {}) {
   const key = q.trim().toLowerCase();
-  if (searchCache.has(key)) return searchCache.get(key);
+  if (!force && searchCache.has(key)) return searchCache.get(key);
   const until = Number(localStorage.getItem(BLOCK_KEY) || 0);
-  if (until > Date.now()) {
+  if (!force && until > Date.now()) {
     const err = new Error(blockedMessage(until)); err.rateLimited = true; err.quota = true; throw err;
   }
   // Kurze Bremse (429 ohne Kontingent-Ende): warten und es noch einmal versuchen.
   for (const wait of [4000, null]) {
     try {
       const tracks = await searchSpotifyOnce(q);
+      localStorage.removeItem(BLOCK_KEY);
       if (searchCache.size > 300) searchCache.clear();
       searchCache.set(key, tracks);
       return tracks;
     } catch (e) {
-      if (e.quota) {
+      if (e.quota || force) {
+        if (force) throw e;
         const next = Date.now() + Math.min(Math.max((e.retryAfter || 0) * 1000, 15 * 60 * 1000), 24 * 3600 * 1000);
         localStorage.setItem(BLOCK_KEY, String(next));
         e.message = blockedMessage(next);
@@ -134,6 +136,7 @@ async function searchSpotifyOnce(q) {
       err.retryAfter = Number(data.retry_after) || 0;
       // Kontingent aufgebraucht (nicht nur kurz zu schnell): dann hilft kein schneller neuer Versuch.
       err.quota = /QUOTA_EXCEEDED/i.test(`${data.reason || ""} ${data.detail || ""}`) || err.retryAfter > 120;
+      err.quotaReason = data.reason || null;
       throw err;
     }
     throw new Error(data.error || `Suche fehlgeschlagen (${res.status})`);

@@ -126,6 +126,7 @@ function viewOverview() {
         h("td", {}, g.is_test ? h("span", { class: "badge test" }, "Test") : ""),
         h("td", {}, (g.teams || []).map((t, i) => `${t.name}: ${g.score?.[i]?.cards ?? 0} Karten`).join(" · ")),
         h("td", { style: "text-align:right" }, h("a", { href: `${SPIELEN_URL}?spiel=${g.id}` }, h("button", { class: "secondary small" }, "Fortsetzen")))))))) : null,
+    spotifyStatusCard(),
     h("div", { class: "card" },
       h("h2", {}, "Wer ist bereit?"),
       h("p", { class: "hint" }, "Hier siehst du nur Zahlen. Klick auf eine Person, um (nach Rückfrage) ihre Songs zu sehen."),
@@ -140,6 +141,35 @@ function viewOverview() {
         : h("p", { class: "empty" }, "Noch niemand eingeladen. ", h("a", { href: "#konten" }, "Jetzt Konten anlegen")),
     ),
   ];
+}
+
+// Eine einzelne Test-Suche bei Spotify: geht die Suche, oder wie lange sperrt Spotify noch?
+let spotifyStatusText = "";
+function spotifyStatusCard() {
+  const out = h("p", {}, spotifyStatusText);
+  return h("div", { class: "card" },
+    h("h2", {}, "🎧 Spotify-Suche"),
+    h("div", { class: "row" },
+      h("button", { class: "secondary", onclick: async (e) => {
+        e.target.disabled = true;
+        out.textContent = "Prüfe …";
+        try {
+          await searchSpotify("Mr. Brightside Killers", { force: true });
+          spotifyStatusText = "✅ Die Suche funktioniert.";
+        } catch (err) {
+          if (err.rateLimited && err.retryAfter) {
+            const until = new Date(Date.now() + err.retryAfter * 1000);
+            const hrs = Math.floor(err.retryAfter / 3600), min = Math.ceil((err.retryAfter % 3600) / 60);
+            spotifyStatusText = `⛔ Spotify sperrt noch ${hrs ? `${hrs} Std. ` : ""}${min} Min., also bis etwa ${until.toLocaleString("de-DE", { weekday: "short", hour: "2-digit", minute: "2-digit" })} Uhr${err.quotaReason === "QUOTA_EXCEEDED" ? " (Kontingent aufgebraucht)" : err.quotaReason === "RATE_LIMITED" ? " (kurz zu viele Anfragen)" : ""}.`;
+          } else if (err.rateLimited) {
+            spotifyStatusText = "⛔ Spotify sperrt noch. Wie lange, verrät erst die neue Suchfunktion (Edge Function aus dem Repo neu einspielen, siehe Anleitung).";
+          } else spotifyStatusText = "⚠️ " + err.message;
+        }
+        out.textContent = spotifyStatusText;
+        e.target.disabled = false;
+      } }, "Jetzt prüfen (1 Suche)"),
+      h("span", { class: "hint" }, "Zeigt, ob die Suche geht oder bis wann Spotify uns gesperrt hat.")),
+    out);
 }
 
 function tile(num, label) {
