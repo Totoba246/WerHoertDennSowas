@@ -19,7 +19,7 @@ export const EVENT_CARDS = [
   },
   {
     id: "singen", name: "Singen", icon: "🎤", timed: true, showTitle: true,
-    text: "Eine Person aus eurem Team lässt sich den Titel kurz anzeigen (alle anderen schauen weg) und singt den Song. Kennt sie ihn nicht, wird frei erfunden. Nur den Titel singen gilt nicht. Je nach Einstellung singt sie ganz ohne Musik oder hört über Kopfhörer die Karaoke-Version. Nur wenn ihr den Titel in der Zeit erratet, dürft ihr zuordnen.",
+    text: "Eine Person aus eurem Team lässt sich den Titel kurz anzeigen (alle anderen schauen weg) und singt den Song. Den Songtext kann sie mitlesen (Bildschirm zu ihr drehen). Nur den Titel singen gilt nicht. Je nach Einstellung singt sie ganz ohne Musik oder hört über Kopfhörer die Karaoke-Version. Nur wenn ihr den Titel in der Zeit erratet, dürft ihr zuordnen.",
   },
   {
     id: "intro", name: "Intro", icon: "⏱️",
@@ -105,6 +105,7 @@ export const DEFAULT_SETTINGS = {
   slowRate: 0.6,          // Zeitlupe: so viel langsamer
   distorters: { hoch: true, tief: true, baby: true, kaktus: true, alien: true, wackel: true },
   lyricsLines: 4,         // Lyrics-Karte: so viele Zeilen werden gezeigt (+ bis zu 4 auf Knopfdruck)
+  singenLyrics: true,     // Singen: Songtext zum Mitlesen anzeigen
   singenMode: "beide",    // "ohne" (ohne Musik), "karaoke" (Karaoke über Kopfhörer) oder "beide" (zufällig)
 };
 

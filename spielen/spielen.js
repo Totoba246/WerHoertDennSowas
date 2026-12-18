@@ -157,6 +157,9 @@ async function renderSetup() {
         ["ohne", "Ganz ohne Musik"],
         ["karaoke", "Mit Karaoke-Version (nur die singende Person hört sie)"],
         ["beide", "Mal so, mal so (zufällig)"]]),
+      h("label", { style: "align-self:end;padding-bottom:10px" },
+        h("input", { type: "checkbox", checked: s.singenLyrics, "data-setting": "singenLyrics", onchange: (e) => (s.singenLyrics = e.target.checked) }),
+        " 📜 Songtext zum Mitlesen anzeigen (Bildschirm zur singenden Person drehen)"),
     ),
     h("details", { class: "advanced" },
       h("summary", {}, h("b", {}, "Alle weiteren Einstellungen")),
@@ -455,6 +458,11 @@ async function drawTurn() {
       toast("Keine Karaoke-Version gefunden. Gesungen wird ohne Musik.");
     }
   }
+  // Singen: ganzen Songtext zum Mitlesen holen (falls eingestellt).
+  if (event === "singen" && game.settings.singenLyrics) {
+    c.singLyrics = await fetchPlainLyrics(song);
+    if (!c.singLyrics) toast("Keinen Songtext gefunden. Gesungen wird ohne Text.");
+  }
   // Lyrics-Karte: Songtext holen und Zeilen ohne Titel auswählen.
   if (event === "lyrics") {
     const lines = await findLyrics(song, game.settings.lyricsLines);
@@ -501,6 +509,11 @@ async function lrclib(path, params) {
   return res.json();
 }
 async function findLyrics(song, count) {
+  const plain = await fetchPlainLyrics(song);
+  return plain ? pickLyricLines(plain, song.title, count, 4) : null;
+}
+// Ganzer Songtext (ohne Zeitstempel) oder null.
+async function fetchPlainLyrics(song) {
   const artist = song.artist.split(",")[0].trim();
   const usable = (r) => r && !r.instrumental && r.plainLyrics ? r.plainLyrics : null;
   let plain = null;
@@ -514,7 +527,7 @@ async function findLyrics(song, count) {
       plain = usable((list || []).find((r) => usable(r)));
     }
   } catch (e) { console.warn("[lyrics]", e); return null; }
-  return plain ? pickLyricLines(plain, song.title, count, 4) : null;
+  return plain ? plain.slice(0, 8000) : null;
 }
 
 // Lädt in den Player, was gerade laufen soll: die Karaoke-Version (Karaoke-Karte
@@ -541,6 +554,7 @@ function viewEvent() {
     card.id === "singen" ? h("p", {}, cur().karaoke
       ? "🎧 Diesmal mit Karaoke-Version: Kopfhörer bereitlegen, nur die singende Person hört die Musik."
       : "🙊 Diesmal ganz ohne Musik.") : null,
+    card.id === "singen" && cur().singLyrics ? h("p", {}, "📜 Mit Songtext zum Mitlesen: Bildschirm zur singenden Person drehen.") : null,
     h("button", { class: "primary big", onclick: () => {
       cur().phase = card.timed ? "timed" : "guess";
       save(); renderGame();
@@ -572,11 +586,15 @@ function viewTimed() {
       ? h("div", {},
           h("p", {}, c.event !== "singen"
             ? "Nur die darstellende Person schaut hin. Alle anderen: wegschauen!"
+            : c.singLyrics
+              ? `Bildschirm zur singenden Person drehen, alle anderen schauen weg. ${c.karaoke ? "Kopfhörer einstecken und oben ▶ drücken (Karaoke-Version). " : "Ohne Musik. "}Dann Titel und Songtext anzeigen und mitlesen.`
             : c.karaoke
               ? "Nur die singende Person schaut hin. Alle anderen: wegschauen! Kopfhörer einstecken, dann oben ▶: Die Karaoke-Version läuft nur für die singende Person."
               : "Nur die singende Person schaut hin. Alle anderen: wegschauen! Der Song wird nicht abgespielt."),
           c.event === "singen" && c.karaoke ? h("p", { class: "hint" }, "Läuft der Ton noch über den Lautsprecher? Dann am Laptop die Audioausgabe auf die Kopfhörer stellen.") : null,
-          h("button", { class: "big", onclick: () => showTitleOverlay(c.song) }, `👁 Titel ${game.settings.titleShowSeconds} s anzeigen`))
+          c.event === "singen" && c.singLyrics
+            ? h("button", { class: "big", onclick: () => showSingOverlay(c, timerEl, startBtn, secs) }, "👁 Titel und Songtext anzeigen")
+            : h("button", { class: "big", onclick: () => showTitleOverlay(c.song) }, `👁 Titel ${game.settings.titleShowSeconds} s anzeigen`))
       : h("div", {},
           h("p", {}, "Kopfhörer einstecken (nur die summende Person hört). Dann oben ▶ drücken."),
           h("p", { class: "hint" }, "Läuft der Ton noch über den Lautsprecher? Dann am Laptop die Audioausgabe auf die Kopfhörer stellen.")),
@@ -584,7 +602,7 @@ function viewTimed() {
     startBtn,
     h("div", { class: "row", style: "justify-content:center;margin-top:16px" },
       h("button", { class: "okb big", onclick: () => {
-        stopTimer(); stopPlayback();
+        stopTimer(); stopPlayback(); hideOverlay();
         c.phase = "guess"; c.noChips = true; c.titleAnswered = true;
         save(); renderGame();
       } }, "✓ Titel erraten"),
@@ -602,12 +620,36 @@ function viewTimed() {
 }
 
 async function failTimed() {
-  stopTimer(); stopPlayback();
+  stopTimer(); stopPlayback(); hideOverlay();
   const c = cur();
   const card = EVENT_CARDS.find((x) => x.id === c.event);
   logHistory(`${game.teams[st().turnTeam].name}: ${card.name} nicht geschafft, keine Karte (Song kommt zurück in den Stapel)`);
   nextTurn();
 }
+
+// Singen mit Songtext: bleibt offen, bis man ihn schließt. Zeigt die Zeit mit an.
+function showSingOverlay(c, timerEl, startBtn, secs) {
+  const o = $("titleOverlay");
+  const mirror = h("div", { class: "timer mini" }, timerEl.textContent);
+  timerMirrors.add(mirror);
+  const close = () => { timerMirrors.delete(mirror); o.hidden = true; o.classList.remove("sing"); };
+  const start = h("button", { class: "secondary", disabled: !!timerHandle, onclick: () => {
+    start.disabled = true; startBtn.disabled = true; startTimer(timerEl, secs);
+  } }, "⏱ Zeit starten");
+  const lines = c.singLyrics.split(/\r?\n/).map((l) => l.trim());
+  o.replaceChildren(h("div", { class: "singview", onclick: (e) => e.stopPropagation() },
+    h("div", { class: "singhead" },
+      h("div", {}, h("div", { class: "t" }, c.song.title), h("div", { class: "a" }, c.song.artist)),
+      mirror,
+      h("div", { class: "row" }, start, h("button", { class: "ghost", onclick: close }, "🙈 Verbergen"))),
+    h("div", { class: "singtext" }, lines.map((l) => l
+      ? h("div", { class: /^\[.*\]$|^\(.*\)$/.test(l) ? "sec" : "" }, l)
+      : h("div", { class: "gap" })))));
+  o.onclick = null;
+  o.classList.add("sing");
+  o.hidden = false;
+}
+function hideOverlay() { const o = $("titleOverlay"); o.hidden = true; o.classList.remove("sing"); timerMirrors.clear(); }
 
 function showTitleOverlay(song) {
   const o = $("titleOverlay");
@@ -620,15 +662,18 @@ function showTitleOverlay(song) {
   o.onclick = close;
 }
 
+const timerMirrors = new Set();   // weitere Anzeigen derselben Zeit (z. B. im Songtext-Fenster)
 function startTimer(el, seconds) {
   stopTimer();
   let left = seconds;
-  el.textContent = left;
+  const show = (text, low) => {
+    for (const x of [el, ...timerMirrors]) { x.textContent = text; x.classList.toggle("low", low); }
+  };
+  show(left, false);
   timerHandle = setInterval(() => {
     left--;
-    el.textContent = Math.max(0, left);
-    el.classList.toggle("low", left <= 5);
-    if (left <= 0) { stopTimer(); beep(); el.textContent = "Zeit um!"; }
+    show(Math.max(0, left), left <= 5);
+    if (left <= 0) { stopTimer(); beep(); show("Zeit um!", true); }
   }, 1000);
 }
 function stopTimer() { if (timerHandle) clearInterval(timerHandle); timerHandle = null; }

@@ -106,7 +106,7 @@ Karte „Karaoke-Version“: `findKaraoke` (spielen.js) sucht über die normale
 Spotify-Suche nach „Titel Interpret karaoke“ usw., `pickKaraoke` (logic.js)
 wählt den passenden Treffer (Titel enthält den Originaltitel und
 „karaoke“/„instrumental“). `syncPlayer` lädt je nach Phase Karaoke oder Original.
-Singen mit Karaoke (`settings.singenMode`) nutzt dieselbe Suche.
+Singen mit Karaoke (`settings.singenMode`) nutzt dieselbe Suche. Mit `settings.singenLyrics` (Standard an) holt `drawTurn` den ganzen Songtext (`fetchPlainLyrics`, LRCLIB) nach `c.singLyrics`; `showSingOverlay` zeigt ihn mit Titel und Zeit, bis man ihn schließt.
 
 Karte „Lyrics“: Spotify gibt keine Songtexte heraus. `findLyrics` (spielen.js)
 fragt deshalb [LRCLIB](https://lrclib.net/docs) (kostenlos, ohne Konto, CORS
