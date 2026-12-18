@@ -52,6 +52,10 @@ export const EVENT_CARDS = [
     text: "Der Song läuft durch einen zufälligen Verzerrer, z. B. viel höher, viel tiefer oder wie ein Quietsch-Spielzeug. Welcher es ist, verrät die Auflösung.",
   },
   {
+    id: "lyrics", name: "Lyrics", icon: "📜", lyrics: true,
+    text: "Ihr hört nichts, sondern lest ein paar Zeilen aus dem Songtext (ohne den Titel). Erkennt ihr den Song? In der Auflösung läuft er normal.",
+  },
+  {
     id: "karaoke", name: "Karaoke-Version", icon: "🎸", karaoke: true,
     text: "Ihr hört eine Karaoke-Version des Songs: die Musik ohne Gesang. In der Auflösung läuft das Original.",
   },
@@ -73,7 +77,7 @@ export const DEFAULT_SETTINGS = {
   // Der Rest bis 100 % ist „keine Ereigniskarte“.
   eventWeights: {
     pantomime: 4, summen: 4, singen: 4, intro: 4, einwort: 4, geheim: 0,
-    rueckwaerts: 2, schneller: 2, langsamer: 2, verzerrer: 3, karaoke: 3,
+    rueckwaerts: 2, schneller: 2, langsamer: 2, verzerrer: 3, karaoke: 3, lyrics: 3,
   },
   // Zeiten (Sekunden)
   pantomimeSeconds: 30,
@@ -85,7 +89,7 @@ export const DEFAULT_SETTINGS = {
   startChips: 2,
   titleChips: 1,          // Titel + Interpret gewusst (normal)
   introTitleChips: 2,     // … bei der Intro-Karte
-  filterTitleChips: 2,    // … bei Filter- und Karaoke-Karten
+  filterTitleChips: 2,    // … bei Filter-, Karaoke- und Lyrics-Karten
   strikeCost: 1,          // Person streichen kostet
   maxBet: 3,
   exchange: false,        // Chips gegen Karten tauschen erlaubt?
@@ -100,6 +104,7 @@ export const DEFAULT_SETTINGS = {
   turboRate: 1.6,         // Turbo: so viel schneller
   slowRate: 0.6,          // Zeitlupe: so viel langsamer
   distorters: { hoch: true, tief: true, baby: true, kaktus: true, alien: true, wackel: true },
+  lyricsLines: 4,         // Lyrics-Karte: so viele Zeilen werden gezeigt (+ bis zu 4 auf Knopfdruck)
   singenMode: "beide",    // "ohne" (ohne Musik), "karaoke" (Karaoke über Kopfhörer) oder "beide" (zufällig)
 };
 
@@ -166,6 +171,30 @@ export function pickDistorter(settings, rng = Math.random) {
 const norm = (t) => (t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
   .replace(/\(.*?\)|\[.*?\]/g, " ").replace(/ - .*$/, " ").replace(/feat\..*$/, " ")
   .replace(/[^a-z0-9ß ]+/g, " ").replace(/\s+/g, " ").trim();
+// Wählt zusammenhängende Zeilen aus einem Songtext, in denen der Titel nicht vorkommt.
+// Gibt bis zu count + extra Zeilen zurück (die ersten count werden zuerst gezeigt) oder null.
+export function pickLyricLines(plain, title, count = 4, extra = 4, rng = Math.random) {
+  const core = norm(title);
+  const lines = (plain || "").split(/\r?\n/).map((l) => l.trim())
+    .filter((l) => l && !/^\[.*\]$/.test(l) && !/^\(.*\)$/.test(l));
+  if (lines.length < count) return null;
+  const hasTitle = (l) => core.length >= 3 && norm(l).includes(core);
+  const want = count + extra;
+  // Alle Startpunkte, ab denen count Zeilen ohne Titel folgen.
+  const starts = [];
+  for (let i = 0; i + count <= lines.length; i++) {
+    if (!lines.slice(i, i + count).some(hasTitle)) starts.push(i);
+  }
+  if (!starts.length) return null;
+  const start = starts[Math.floor(rng() * starts.length)];
+  const out = [];
+  for (let i = start; i < lines.length && out.length < want; i++) {
+    if (hasTitle(lines[i])) break;
+    out.push(lines[i]);
+  }
+  return out;
+}
+
 export function pickKaraoke(song, results) {
   const core = norm(song.title);
   const artist = norm(song.artist.split(",")[0]);
@@ -219,7 +248,7 @@ export function describeSong(pool, opponentIds, spotifyId) {
   if (!base) return null;
   return {
     spotify_id: spotifyId, title: base.title, artist: base.artist, album: base.album,
-    cover_url: base.cover_url, preview_url: base.preview_url,
+    cover_url: base.cover_url, preview_url: base.preview_url, year: base.year || null,
     owners, jokerOwners, bluffOwners, anecdotes,
   };
 }

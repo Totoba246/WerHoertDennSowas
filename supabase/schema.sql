@@ -62,6 +62,7 @@ create table if not exists public.songs (
   is_joker    boolean not null default false,
   is_bluff    boolean not null default false,
   anecdote    text check (anecdote is null or char_length(anecdote) <= 500),
+  year        smallint check (year is null or year between 1800 and 2100),
   created_at  timestamptz not null default now(),
   unique (account_id, spotify_id),
   check (not (is_joker and is_bluff))
@@ -70,6 +71,9 @@ create table if not exists public.songs (
 -- Für Datenbanken, die vor dem 17.12.2026 angelegt wurden:
 alter table public.songs add column if not exists anecdote text
   check (anecdote is null or char_length(anecdote) <= 500);
+-- … und vor dem 18.12.2026 (Erscheinungsjahr):
+alter table public.songs add column if not exists year smallint
+  check (year is null or year between 1800 and 2100);
 create unique index if not exists songs_one_joker_per_account
   on public.songs (account_id) where is_joker;
 create index if not exists songs_spotify_idx on public.songs (spotify_id);
@@ -245,7 +249,7 @@ language sql security definer set search_path = public, extensions
 as $$
   select coalesce(json_agg(x order by x.created_at), '[]'::json) from (
     select s.id, s.spotify_id, s.title, s.artist, s.album, s.cover_url, s.preview_url,
-           s.is_joker, s.is_bluff, s.anecdote, s.created_at,
+           s.is_joker, s.is_bluff, s.anecdote, s.year, s.created_at,
            exists (select 1 from public.plays p where p.song_id = s.id) as played
       from public.songs s where s.account_id = p_account_id
   ) x;
@@ -262,7 +266,7 @@ begin
   return public._songs_json(t.id);
 end $$;
 
--- p_song: {"spotify_id","title","artist","album","cover_url","preview_url"}
+-- p_song: {"spotify_id","title","artist","album","cover_url","preview_url","year"}
 create or replace function public.add_song(p_token text, p_song json, p_account_id uuid default null)
 returns json
 language plpgsql security definer set search_path = public, extensions
@@ -283,9 +287,10 @@ begin
   if exists (select 1 from public.songs where account_id = t.id and spotify_id = sid) then
     raise exception 'Dieser Song ist schon in der Liste.';
   end if;
-  insert into public.songs (account_id, spotify_id, title, artist, album, cover_url, preview_url)
+  insert into public.songs (account_id, spotify_id, title, artist, album, cover_url, preview_url, year)
   values (t.id, sid, left(btrim(p_song->>'title'), 200), left(btrim(p_song->>'artist'), 200),
-          left(p_song->>'album', 200), left(p_song->>'cover_url', 500), left(p_song->>'preview_url', 500));
+          left(p_song->>'album', 200), left(p_song->>'cover_url', 500), left(p_song->>'preview_url', 500),
+          case when p_song->>'year' ~ '^(1[89]|20)\d\d$' then (p_song->>'year')::smallint end);
   return public._songs_json(t.id);
 end $$;
 
@@ -314,6 +319,22 @@ begin
   update public.songs set anecdote = txt where id = p_song_id and account_id = t.id;
   if not found then raise exception 'Song nicht gefunden.'; end if;
   return public._songs_json(t.id);
+end $$;
+
+-- Erscheinungsjahr nachtragen (für Songs, die vor dem 18.12.2026 angelegt wurden).
+-- null = löschen.
+create or replace function public.set_song_year(p_token text, p_song_id uuid, p_year int, p_account_id uuid default null)
+returns void
+language plpgsql security definer set search_path = public, extensions
+as $$
+declare t public.accounts;
+begin
+  t := public._target_account(p_token, p_account_id);
+  if p_year is not null and p_year not between 1800 and 2100 then
+    raise exception 'Ungültiges Jahr.';
+  end if;
+  update public.songs set year = p_year where id = p_song_id and account_id = t.id;
+  if not found then raise exception 'Song nicht gefunden.'; end if;
 end $$;
 
 -- p_flag: 'joker' (Guilty Pleasure, genau einer), 'bluff' (Plot Twist, 1 pro 7 Songs, mind. 1) oder 'none'
@@ -554,6 +575,7 @@ begin
     'login(text,text)', 'logout(text)', 'me(text)', 'change_password(text,text,text)',
     'my_songs(text,uuid)', 'add_song(text,json,uuid)', 'remove_song(text,uuid,uuid)',
     'set_song_flag(text,uuid,text,uuid)', 'set_song_anecdote(text,uuid,text,uuid)',
+    'set_song_year(text,uuid,integer,uuid)',
     'admin_list_accounts(text)', 'admin_create_account(text,text,text,text,boolean)',
     'admin_reset_password(text,uuid,text)', 'admin_delete_account(text,uuid)',
     'admin_reset_played(text,uuid)',

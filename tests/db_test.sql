@@ -50,6 +50,22 @@ begin
   if r->0->>'anecdote' is not null then raise exception 'FEHLER Anekdote nicht gelöscht'; end if;
   r := set_song_anecdote(anna, (r->0->>'id')::uuid, 'Bleibt stehen');
 
+  -- Erscheinungsjahr: beim Anlegen mitgespeichert, Unsinn ignoriert, nachtragen
+  r := add_song(anna, '{"spotify_id":"3n3Ppam7vgaVa1iaRUc9Lp","title":"Mr. Brightside","artist":"The Killers","year":"2004"}');
+  if r->3->>'year' <> '2004' then raise exception 'FEHLER Jahr %', r->3->>'year'; end if;
+  r := add_song(anna, '{"spotify_id":"1mea3bSkSGXuIRvnydlB5b","title":"Viva la Vida","artist":"Coldplay","year":"0000"}');
+  if r->4->>'year' is not null then raise exception 'FEHLER Unsinns-Jahr gespeichert'; end if;
+  r := add_song(anna, '{"spotify_id":"2Fxmhks0bxGSBdJ92vM42m","title":"bad guy","artist":"Billie Eilish","year":2019}');
+  if r->5->>'year' <> '2019' then raise exception 'FEHLER Jahr als Zahl %', r->5->>'year'; end if;
+  if r->0->>'year' is not null then raise exception 'FEHLER alter Song hat Jahr'; end if;
+  perform set_song_year(anna, (r->0->>'id')::uuid, 1987);
+  if my_songs(anna)->0->>'year' <> '1987' then raise exception 'FEHLER Jahr nachtragen'; end if;
+  begin perform set_song_year(anna, (r->0->>'id')::uuid, 99999); raise exception 'FEHLER Jahr zu groß';
+  exception when raise_exception then if sqlerrm like 'FEHLER%' then raise; end if; end;
+  begin perform set_song_year(login('ben', 'ben123')->>'token', (r->0->>'id')::uuid, 1990); raise exception 'FEHLER fremdes Jahr';
+  exception when raise_exception then if sqlerrm like 'FEHLER%' then raise; end if; end;
+  r := my_songs(anna);
+
   -- Fremde Liste nur als Admin
   ben := login('ben', 'ben123')->>'token';
   begin perform my_songs(ben, a_id); raise exception 'FEHLER fremde Liste';

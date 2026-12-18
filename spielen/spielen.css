@@ -75,3 +75,6 @@ blockquote.anecdote { margin: 8px auto; max-width: 560px; padding: 10px 14px; bo
 .grid3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 16px; align-items: end; }
 details.advanced { margin-top: 18px; border-top: 1px solid #2f2a3c; padding-top: 12px; }
 details.advanced > summary { cursor: pointer; }
+.lyricsbox { text-align: center; }
+blockquote.lyrics { margin: 12px auto; max-width: 560px; padding: 12px 16px; border-left: 4px solid #4a90d9;
+  background: #4a90d91a; border-radius: 8px; font-size: 1.35rem; line-height: 1.5; font-style: italic; text-align: left; }

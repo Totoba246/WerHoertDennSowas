@@ -256,6 +256,6 @@ export function songListView(songs) {
         s.is_joker ? h("span", { class: "badge joker" }, "Guilty Pleasure") : null,
         s.is_bluff ? h("span", { class: "badge bluff" }, "Plot Twist") : null,
         s.played ? h("span", { class: "badge played" }, "schon gespielt") : null),
-      h("small", {}, s.artist + (s.album ? " · " + s.album : "")),
+      h("small", {}, s.artist + (s.year ? " · " + s.year : "") + (s.album ? " · " + s.album : "")),
       s.anecdote ? h("small", { class: "anecdote-text" }, "📖 " + s.anecdote) : null))));
 }

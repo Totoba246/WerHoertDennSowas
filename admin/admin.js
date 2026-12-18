@@ -159,7 +159,70 @@ function viewAccounts() {
       accountTable(realPlayers()),
     ),
     h("div", { class: "card" }, h("h2", {}, "Admin"), accountTable(admins)),
+    yearCard(),
   ];
+}
+
+// ---- Erscheinungsjahre nachtragen ------------------------------------
+// Songs, die vor dem 18.12.2026 angelegt wurden, haben noch kein Jahr.
+// Sucht sie bei Spotify erneut und speichert das Jahr des Albums.
+// Zeigt nur Zahlen, keine Songs (du spielst ja selbst mit).
+let yearLogText = "";
+function yearCard() {
+  const log = h("p", { class: "hint" }, yearLogText);
+  return h("div", { class: "card" },
+    h("h2", {}, "📅 Erscheinungsjahre nachtragen"),
+    h("p", { class: "hint" }, "Neue Songs bekommen das Jahr automatisch. Für ältere Songs sucht dieser Knopf das Jahr bei Spotify (dauert etwa 1 Sekunde pro Song). Es werden nur Zahlen angezeigt, keine Songs. Vorher muss das SQL-Update 2026-12-18_jahr.sql eingespielt sein."),
+    h("button", { class: "secondary", onclick: (e) => act(() => fillYears(e.target, log)) }, "Jahre nachtragen"),
+    log);
+}
+
+const normText = (t) => (t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9ß]+/g, " ").trim();
+
+async function findYear(song) {
+  const artist = song.artist.split(",")[0];
+  const queries = [`track:${song.title} artist:${artist}`, `${song.title} ${artist}`];
+  if (song.album) queries.push(`${song.title} ${artist} ${song.album}`);
+  let fallback = null;
+  for (const q of queries) {
+    const res = await searchSpotify(q);
+    const exact = res.find((t) => t.spotify_id === song.spotify_id);
+    if (exact) return exact.year || null;
+    // Sonst: gleicher Titel, gleicher Interpret und gleiches Album (andere ID derselben Aufnahme).
+    fallback = fallback || res.find((t) => normText(t.title) === normText(song.title)
+      && normText(t.artist) === normText(song.artist) && normText(t.album) === normText(song.album))?.year;
+  }
+  return fallback || null;
+}
+
+async function fillYears(btn, log) {
+  btn.disabled = true;
+  let done = 0, missing = 0, failed = 0;
+  try {
+    for (const a of accounts) {
+      const songs = await rpc("my_songs", { p_account_id: a.id });
+      if (songs.length && !("year" in songs[0])) {
+        throw new Error("Erst das SQL-Update supabase/updates/2026-12-18_jahr.sql in Supabase einspielen.");
+      }
+      const todo = songs.filter((s) => !s.year);
+      for (const [i, s] of todo.entries()) {
+        log.textContent = `${a.display_name}: ${i + 1}/${todo.length} … (bisher ${done} Jahre ergänzt)`;
+        try {
+          const year = Number(await findYear(s));
+          if (year >= 1800 && year <= 2100) {
+            await rpc("set_song_year", { p_song_id: s.id, p_year: year, p_account_id: a.id });
+            done++;
+          } else missing++;
+        } catch (e) { console.warn("[jahr]", e); failed++; }
+        await new Promise((r) => setTimeout(r, 300));
+      }
+    }
+    yearLogText = `Fertig: ${done} Jahre ergänzt${missing ? `, bei ${missing} Songs nichts gefunden` : ""}${failed ? `, ${failed} Fehler (einfach nochmal drücken)` : ""}.`;
+    log.textContent = yearLogText;
+    toast("Jahre nachgetragen");
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 // ---- Testmodus -------------------------------------------------------

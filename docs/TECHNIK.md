@@ -56,7 +56,7 @@ Browser (GitHub Pages)                    Supabase
 | --- | --- |
 | `accounts` | Konten: Benutzername, Anzeigename, verschlüsseltes Passwort, Rolle (`admin`/`player`), `is_test` |
 | `sessions` | Login-Tokens (60 Tage gültig) |
-| `songs` | Songs je Konto: Spotify-ID, Titel, Interpret, Cover, `is_joker`, `is_bluff`, `anecdote` (optional, max. 500 Zeichen, gespeichert über `set_song_anecdote`) |
+| `songs` | Songs je Konto: Spotify-ID, Titel, Interpret, Cover, `is_joker`, `is_bluff`, `anecdote` (optional, max. 500 Zeichen, gespeichert über `set_song_anecdote`), `year` (Erscheinungsjahr des Albums aus der Spotify-Suche, beim Anlegen gespeichert, für alte Songs über `set_song_year` / Admin „Jahre nachtragen“) |
 | `games` | Spiele: Einstellungen, Teams, Spielstand als JSON, Status |
 | `plays` | Welcher Song (welcher Person) gespielt wurde. Gilt über alle Spiele. |
 
@@ -107,6 +107,15 @@ Spotify-Suche nach „Titel Interpret karaoke“ usw., `pickKaraoke` (logic.js)
 wählt den passenden Treffer (Titel enthält den Originaltitel und
 „karaoke“/„instrumental“). `syncPlayer` lädt je nach Phase Karaoke oder Original.
 Singen mit Karaoke (`settings.singenMode`) nutzt dieselbe Suche.
+
+Karte „Lyrics“: Spotify gibt keine Songtexte heraus. `findLyrics` (spielen.js)
+fragt deshalb [LRCLIB](https://lrclib.net/docs) (kostenlos, ohne Konto, CORS
+erlaubt): erst `/api/get?track_name&artist_name`, sonst `/api/search`. Header
+`Lrclib-Client: WerHoertDennSowas/1.0` (ohne Header, falls der Browser ihn
+nicht durchlässt). `pickLyricLines` (logic.js) wählt zusammenhängende Zeilen
+ohne den Titel; gezeigt werden `settings.lyricsLines`, bis zu 4 weitere auf
+Knopfdruck. Kein Text oder Instrumental → normaler Zug. Titel erkannt =
+`filterTitleChips`.
 Verzerrer: Liste `DISTORTERS` in logic.js. Höher/tiefer/Baby/Kaktus ändern
 die Tonhöhe vorab (`pitchShift`, Faktoren in `PITCH` in effects.js), der Rest
 des Klangs entsteht in `buildDistorter` (effects.js). Titel und Interpret erkannt = `titleChips` (2).
@@ -143,6 +152,7 @@ frische Einrichtung reicht also `schema.sql` allein).
 - `2026-12-13_plot_twist.sql`: Plot-Twist-Grenze 1 pro 7 Songs statt fest 2.
 - `2026-12-17_anekdoten.sql`: Spalte `anecdote` und Funktion `set_song_anecdote`.
 - `2026-12-18_500_songs.sql`: bis zu 500 Songs pro Liste (vorher 100). Nur eine Schutzgrenze, keine Spielregel.
+- `2026-12-18_jahr.sql`: Spalte `year`, `add_song` speichert das Jahr, `_songs_json` liefert es, neue Funktion `set_song_year`. Enthält auch die 500er-Grenze.
 
 ## Fehlersuche
 

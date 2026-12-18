@@ -1,7 +1,7 @@
 // Tests für die Spielregeln. Ausführen mit:  node tests/logic.test.mjs
 import assert from "node:assert/strict";
 import {
-  evaluateGuess, pickSong, describeSong, strikeOption, drawEvent, mergeSettings, maxPlotTwists, eventTotal, EVENT_CARDS, pickKaraoke, pickDistorter,
+  evaluateGuess, pickSong, describeSong, strikeOption, drawEvent, mergeSettings, maxPlotTwists, eventTotal, EVENT_CARDS, pickKaraoke, pickDistorter, pickLyricLines,
 } from "../spielen/logic.js";
 
 let n = 0;
@@ -149,6 +149,17 @@ test("lange Listen kommen nicht öfter dran", () => {
   const count = { viel: 0, wenig: 0 };
   for (let i = 0; i < 4000; i++) count[pickSong([many, few], ["viel", "wenig"]).pickedFrom]++;
   assert.ok(Math.abs(count.viel - count.wenig) < 400, JSON.stringify(count));
+});
+
+test("Lyrics-Zeilen ohne Titel", () => {
+  const text = "[Verse 1]\nZeile eins\nZeile zwei\nZeile drei\nZeile vier\nZeile fünf\n\n[Chorus]\nOh Mein Lied, mein Lied\nZeile sechs";
+  for (let k = 0; k < 30; k++) {
+    const l = pickLyricLines(text, "Mein Lied", 3, 2);
+    assert.ok(l.length >= 3 && l.length <= 5, String(l.length));
+    assert.ok(l.every((x) => !/mein lied/i.test(x) && !x.startsWith("[")), l.join("|"));
+  }
+  assert.equal(pickLyricLines("Mein Lied\nMein Lied", "Mein Lied", 1, 0), null);
+  assert.equal(pickLyricLines("", "X"), null);
 });
 
 console.log(`\nAlle ${n} Regel-Tests OK`);

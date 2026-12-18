@@ -171,7 +171,7 @@ function songRow(s) {
         s.is_bluff ? h("span", { class: "badge bluff" }, "Plot Twist") : null,
         s.anecdote ? h("span", { class: "badge anecdote" }, "Anekdote") : null,
         s.played ? h("span", { class: "badge played" }, "schon gespielt") : null),
-      h("small", {}, s.artist + (s.album ? " · " + s.album : "")),
+      h("small", {}, s.artist + (s.year ? " · " + s.year : "") + (s.album ? " · " + s.album : "")),
       s.anecdote ? h("small", { class: "anecdote-text" }, "📖 " + s.anecdote) : null,),
     h("button", { class: "icon", title: "Reinhören", onclick: () => togglePreview(li, s) }, "▶"),
     h("button", { class: `icon ${s.is_joker ? "on" : ""}`, title: "Guilty Pleasure (genau einer)",

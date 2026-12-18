@@ -69,6 +69,16 @@ läuft alles wie bisher, nur das Speichern einer Anekdote meldet
 Genauso mit `supabase/updates/2026-12-18_500_songs.sql`. Danach sind bis zu
 500 Songs pro Liste möglich. Ohne das Update bleibt es bei 100.
 
+### Update 18.12.2026: Erscheinungsjahr
+
+Genauso mit `supabase/updates/2026-12-18_jahr.sql`. Danach wird bei neuen
+Songs das Jahr mitgespeichert und in den Listen und der Auflösung angezeigt.
+Für Songs, die schon in den Listen stehen: im Admin-Bereich unter **Konten**
+ganz unten auf **Jahre nachtragen** klicken (dauert etwa 1 Sekunde pro Song,
+zeigt nur Zahlen, keine Songs). Das Jahr ist das Erscheinungsjahr des Albums
+bei Spotify, bei Best-of-Alben oder Remastern also manchmal später als das
+Original.
+
 ## 4. Alles allein testen
 
 1. Öffne <https://totoba246.github.io/WerHoertDennSowas/admin/> und logge dich

@@ -21,7 +21,7 @@ import {
   rpc, h, fill, toast, currentAccount, renderLogin, renderUserBar, confirmDialog, searchSpotify,
 } from "../assets/api.js";
 import {
-  EVENT_CARDS, DISTORTERS, ANECDOTE_REWARDS, mergeSettings, drawEvent, eventTotal, pickDistorter, pickKaraoke,
+  EVENT_CARDS, DISTORTERS, ANECDOTE_REWARDS, mergeSettings, drawEvent, eventTotal, pickDistorter, pickKaraoke, pickLyricLines,
   pickSong, strikeOption, evaluateGuess,
 } from "./logic.js";
 import { prepare as prepareFilter } from "./effects.js";
@@ -193,6 +193,7 @@ async function renderSetup() {
       h("div", { class: "grid3" },
         num("turboRate", "Turbo: so viel schneller (×)", 1.1, 3, 0.1),
         num("slowRate", "Zeitlupe: so viel langsamer (×)", 0.3, 0.9, 0.05),
+        num("lyricsLines", "Lyrics: so viele Zeilen zeigen", 1, 12),
       ),
       h("p", { class: "hint", style: "margin-top:10px" }, "Welche Stimmverzerrer dürfen kommen?"),
       h("div", {}, DISTORTERS.map((d) => h("label", { style: "display:inline-block;margin-right:16px" },
@@ -361,7 +362,7 @@ function renderGame() {
   const c = cur();
   const phase = st().winner != null && !c ? "winner" : c?.phase || "idle";
   playerbox.classList.toggle("revealed", phase === "reveal");
-  setPlayerVisible((phase === "guess" && !c.hummedOnly && !filterActive(c)) || phase === "reveal"
+  setPlayerVisible((phase === "guess" && !c.hummedOnly && !filterActive(c) && !c.lyrics) || phase === "reveal"
     || (phase === "timed" && (c.event === "summen" || (c.event === "singen" && c.karaoke))));
   syncPlayer().catch((e) => toast("Player: " + e.message, "error"));
   if (phase !== "guess") stopFilter();
@@ -454,6 +455,16 @@ async function drawTurn() {
       toast("Keine Karaoke-Version gefunden. Gesungen wird ohne Musik.");
     }
   }
+  // Lyrics-Karte: Songtext holen und Zeilen ohne Titel auswählen.
+  if (event === "lyrics") {
+    const lines = await findLyrics(song, game.settings.lyricsLines);
+    if (lines) { c.lyrics = lines; c.lyricsShown = Math.min(game.settings.lyricsLines, lines.length); }
+    else {
+      toast("Keinen Songtext gefunden. Normaler Zug.");
+      c.event = null; c.phase = "guess";
+      logHistory(`Lyrics-Karte: kein Songtext zu „${song.title}“ gefunden, normaler Zug`);
+    }
+  }
   try { await syncPlayer(); } catch (e) { toast("Player: " + e.message, "error"); }
   await save();
   renderGame();
@@ -469,6 +480,41 @@ async function findKaraoke(song) {
     } catch (e) { console.warn("[karaoke]", e); }
   }
   return null;
+}
+
+// Holt den Songtext bei LRCLIB (kostenlos, ohne Konto; Spotify gibt keine Lyrics heraus).
+// Gibt ausgewählte Zeilen zurück oder null.
+const LRCLIB = "https://lrclib.net/api";
+let lrclibHeader = true;   // fällt auf „ohne Header“ zurück, falls der Browser ihn nicht durchlässt
+async function lrclib(path, params) {
+  const url = `${LRCLIB}/${path}?${new URLSearchParams(params)}`;
+  let res;
+  try {
+    res = await fetch(url, lrclibHeader ? { headers: { "Lrclib-Client": "WerHoertDennSowas/1.0" } } : {});
+  } catch (e) {
+    if (!lrclibHeader) throw e;
+    lrclibHeader = false;
+    res = await fetch(url);
+  }
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`LRCLIB ${res.status}`);
+  return res.json();
+}
+async function findLyrics(song, count) {
+  const artist = song.artist.split(",")[0].trim();
+  const usable = (r) => r && !r.instrumental && r.plainLyrics ? r.plainLyrics : null;
+  let plain = null;
+  try {
+    const params = { track_name: song.title, artist_name: artist };
+    if (song.duration_ms) params.duration = Math.round(song.duration_ms / 1000);
+    plain = usable(await lrclib("get", params));
+    if (!plain && params.duration) { delete params.duration; plain = usable(await lrclib("get", params)); }
+    if (!plain) {
+      const list = await lrclib("search", { track_name: song.title, artist_name: artist });
+      plain = usable((list || []).find((r) => usable(r)));
+    }
+  } catch (e) { console.warn("[lyrics]", e); return null; }
+  return plain ? pickLyricLines(plain, song.title, count, 4) : null;
 }
 
 // Lädt in den Player, was gerade laufen soll: die Karaoke-Version (Karaoke-Karte
@@ -647,12 +693,23 @@ function filterBox(c) {
   );
 }
 
+// Lyrics-Karte: Zeilen zeigen, auf Wunsch eine weitere.
+function lyricsBox(c) {
+  const card = cardOf(c);
+  const more = c.lyricsShown < c.lyrics.length;
+  return h("div", { class: "box lyricsbox" },
+    h("b", {}, `${card.icon} ${card.name}`), " ", h("span", { class: "muted" }, card.text),
+    h("blockquote", { class: "lyrics" }, c.lyrics.slice(0, c.lyricsShown).map((l) => h("div", {}, l))),
+    more ? h("button", { class: "ghost small", onclick: () => { c.lyricsShown++; save(); renderGame(); } }, "＋ Noch eine Zeile") : null,
+  );
+}
+
 // Chips für Titel + Interpret (Werte aus den Einstellungen).
 function titleGain(c) {
   const s = game.settings;
   const card = cardOf(c);
   if (c.event === "intro") return s.introTitleChips;
-  if ((card?.filter && !c.filterFailed) || (c.event === "karaoke" && c.karaoke)) return s.filterTitleChips;
+  if ((card?.filter && !c.filterFailed) || (c.event === "karaoke" && c.karaoke) || (c.event === "lyrics" && c.lyrics)) return s.filterTitleChips;
   return s.titleChips;
 }
 
@@ -718,13 +775,13 @@ function viewGuess() {
   if (c.bet > maxBet) c.bet = maxBet;
 
   return h("div", {},
-    card && !card.timed && !card.filter ? h("p", {}, h("span", { class: "badge" }, `${card.icon} ${card.name}`), " ", card.text) : null,
+    card && !card.timed && !card.filter && !card.lyrics ? h("p", {}, h("span", { class: "badge" }, `${card.icon} ${card.name}`), " ", card.text) : null,
     c.hummedOnly
       ? h("div", { class: "box" }, h("span", { class: "badge" }, "🎶 Summen nicht erraten"),
           " Ihr dürft trotzdem zuordnen, aber der Song wird nicht abgespielt. Es entscheiden nur die, die bloß das Summen gehört haben – die summende Person hält sich raus.")
       : card?.timed ? h("p", {}, h("span", { class: "badge ok" }, `${card.icon} ${card.name} geschafft`),
           c.event === "summen" ? " Jetzt dürfen alle den Song hören (oben ▶) und dann zuordnen." : " Jetzt zuordnen.") : null,
-    filterActive(c) ? filterBox(c) : !card?.timed ? h("p", { class: "muted" }, "Oben ▶ drücken zum Abspielen.") : null,
+    filterActive(c) ? filterBox(c) : c.lyrics ? lyricsBox(c) : !card?.timed ? h("p", { class: "muted" }, "Oben ▶ drücken zum Abspielen.") : null,
     c.song.anecdotes?.length ? h("p", {}, h("span", { class: "badge anecdote" }, "📖 Anekdote"),
       ` Zu diesem Song gibt es eine Anekdote. Nach der Auflösung dürft ihr sie erraten (${ANECDOTE_REWARDS[game.settings.anecdoteReward]?.label || "2 Chips"}).`) : null,
     titleBox,
@@ -782,7 +839,7 @@ async function submitGuess() {
   c.result = res;
   c.phase = "reveal";
   st().playedNow.push(c.song.spotify_id);
-  logHistory(`${game.teams[gi].name} tippt ${c.guess.map(nameOf).join(" + ")} für „${c.song.title}“ (${c.song.owners.map(nameOf).join(" + ")}): ${res.correct ? "richtig" : "falsch"}, +${res.cards} Karte(n)${res.otherCards ? `; Plot Twist: +${res.otherCards} Karte für ${game.teams[oi].name}` : ""}`);
+  logHistory(`${game.teams[gi].name} tippt ${c.guess.map(nameOf).join(" + ")} für „${c.song.title}“${c.song.year ? ` [${c.song.year}]` : ""} (${c.song.owners.map(nameOf).join(" + ")}): ${res.correct ? "richtig" : "falsch"}, +${res.cards} Karte(n)${res.otherCards ? `; Plot Twist: +${res.otherCards} Karte für ${game.teams[oi].name}` : ""}`);
   checkWinner();
   // In der Datenbank für alle Besitzer als gespielt markieren …
   await rpc("game_mark_played", { p_game_id: game.id, p_spotify_id: c.song.spotify_id, p_is_test: game.is_test });
@@ -804,6 +861,7 @@ function viewReveal() {
       h("div", { style: "text-align:left" },
         h("h2", { style: "margin:0" }, song.title),
         h("div", { class: "muted" }, song.artist),
+        song.year ? h("div", { class: "muted", title: "Erscheinungsjahr des Albums bei Spotify – bei Best-of-Alben oder Remastern kann es später sein als das Original." }, `📅 ${song.year}`) : null,
         h("p", {}, "Gehört: ", h("b", {}, song.owners.map(nameOf).join(" + "))),
         song.jokerOwners.length ? h("span", { class: "badge joker" }, `😳 Guilty Pleasure von ${song.jokerOwners.map(nameOf).join(", ")}`) : null,
         song.bluffOwners.length ? h("span", { class: "badge bluff" }, `🔀 Plot Twist von ${song.bluffOwners.map(nameOf).join(", ")}`) : null,
@@ -811,6 +869,7 @@ function viewReveal() {
     h("ul", { class: "lines" }, r.lines.map((l) => h("li", {}, l)),
       c.titleKnown ? h("li", {}, `Titel und Interpret gewusst: +${titleGain(c)} Chip${titleGain(c) > 1 ? "s" : ""}`) : null,
       c.event === "karaoke" && c.karaoke ? h("li", {}, `Gehört habt ihr die Karaoke-Version „${c.karaoke.title}“ (${c.karaoke.artist}). Jetzt läuft das Original.`) : null,
+      c.event === "lyrics" && c.lyrics ? h("li", {}, `Gelesen habt ihr ${c.lyricsShown} Zeile${c.lyricsShown > 1 ? "n" : ""} Songtext. Jetzt läuft der Song.`) : null,
       filterActive(c) ? h("li", {}, `Filter: ${cardOf(c).icon} ${cardOf(c).name}${c.distorter ? ` (Verzerrer: ${DISTORTERS.find((d) => d.id === c.distorter)?.name})` : ""}. Jetzt läuft der Song normal.`) : null),
     !c.titleAnswered ? h("div", { class: "box", style: "text-align:center" },
       h("b", {}, "Hattet ihr Titel und Interpret richtig?"),
