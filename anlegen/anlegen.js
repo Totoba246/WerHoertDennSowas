@@ -83,7 +83,10 @@ function render() {
   let timer;
   q.addEventListener("input", () => {
     clearTimeout(timer);
-    timer = setTimeout(() => runSearch(q.value, resultList, status), 450);
+    timer = setTimeout(() => runSearch(q.value, resultList, status), 900);
+  });
+  q.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { clearTimeout(timer); runSearch(q.value, resultList, status); }
   });
 
   fill(app,
@@ -130,7 +133,7 @@ function render() {
 
 async function runSearch(text, list, status) {
   lastQuery = text;
-  if (text.trim().length < 2) { results = []; list.replaceChildren(); status.textContent = ""; return; }
+  if (text.trim().length < 3) { results = []; list.replaceChildren(); status.textContent = ""; return; }
   status.textContent = "Suche …";
   const mySeq = ++searchSeq;
   try {

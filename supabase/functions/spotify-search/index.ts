@@ -64,6 +64,13 @@ async function checkLogin(apikey: string, token: string): Promise<boolean> {
   return res.ok;
 }
 
+// Merkt sich eine Sperre von Spotify (429) und schon gesuchte Begriffe,
+// solange diese Funktions-Instanz lebt.
+let blockedUntil = 0;
+let blockedReason = "";
+// deno-lint-ignore no-explicit-any
+const cache = new Map<string, any[]>();
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "Nur POST." }, 405);
@@ -77,11 +84,27 @@ Deno.serve(async (req) => {
     const query = String(q ?? "").trim().slice(0, 120);
     if (query.length < 2) return json({ tracks: [] });
 
+    // Hat Spotify uns gerade gesperrt, gar nicht erst fragen (spart Kontingent).
+    if (blockedUntil > Date.now()) {
+      return json({ error: "Spotify-Suche fehlgeschlagen (429)", reason: blockedReason,
+        retry_after: Math.ceil((blockedUntil - Date.now()) / 1000) }, 502);
+    }
+    const cached = cache.get(query.toLowerCase());
+    if (cached) return json({ tracks: cached });
+
     const params = new URLSearchParams({ q: query, type: "track", limit: "10", market: "DE" });
     const res = await fetch(`https://api.spotify.com/v1/search?${params}`, {
       headers: { Authorization: `Bearer ${await spotifyToken()}` },
     });
     if (res.status === 401) cachedToken = null;  // beim nächsten Mal neu holen
+    if (res.status === 429) {
+      const detail = await res.text();
+      const retryAfter = Number(res.headers.get("Retry-After")) || 30;
+      blockedUntil = Date.now() + retryAfter * 1000;
+      blockedReason = /QUOTA_EXCEEDED/.test(detail) ? "QUOTA_EXCEEDED" : "RATE_LIMITED";
+      console.warn("Spotify 429", retryAfter, detail);
+      return json({ error: "Spotify-Suche fehlgeschlagen (429)", reason: blockedReason, retry_after: retryAfter, detail }, 502);
+    }
     if (!res.ok) return json({ error: `Spotify-Suche fehlgeschlagen (${res.status})`, detail: await res.text() }, 502);
 
     const data = await res.json();
@@ -96,6 +119,8 @@ Deno.serve(async (req) => {
       duration_ms: t.duration_ms ?? null,
       year: (t.album?.release_date ?? "").slice(0, 4) || null,
     }));
+    if (cache.size > 500) cache.clear();
+    cache.set(query.toLowerCase(), tracks);
     return json({ tracks });
   } catch (e) {
     return json({ error: String((e as Error).message ?? e) }, 500);

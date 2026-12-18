@@ -154,6 +154,21 @@ frische Einrichtung reicht also `schema.sql` allein).
 - `2026-12-18_500_songs.sql`: bis zu 500 Songs pro Liste (vorher 100). Nur eine Schutzgrenze, keine Spielregel.
 - `2026-12-18_jahr.sql`: Spalte `year`, `add_song` speichert das Jahr, `_songs_json` liefert es, neue Funktion `set_song_year`. Enthält auch die 500er-Grenze.
 
+## Spotify-Kontingent (429)
+
+Seit 2026 zählt Spotify im Development Mode ein nicht veröffentlichtes
+Kontingent pro Entwicklerkonto (alle Apps zusammen, auch das Web Playback SDK).
+Ist es aufgebraucht, kommt 429 mit `reason: QUOTA_EXCEEDED` und einem
+`Retry-After`, das viele Stunden betragen kann. Am 18.12.2026 passierte das
+nach „Jahre nachtragen“ über alle Konten. Deshalb:
+- `searchSpotify` (assets/api.js) cacht Suchen, versucht kurze 429 einmal neu
+  und merkt sich bei Kontingent-Sperre in `localStorage`
+  (`whds_spotify_blocked_until`, mind. 15 min), dass gar nicht gefragt wird.
+- Die Anlegen-Seite sucht erst ab 3 Zeichen und 0,9 s nach dem Tippen (Enter sofort).
+- Die Edge Function cacht Suchen, merkt sich die Sperre und gibt
+  `retry_after`/`reason` zurück (ab der Version vom 18.12.2026).
+- „Jahre nachtragen“ macht 1,5 s Pause pro Suche und hält bei 429 an.
+
 ## Fehlersuche
 
 1. **Browser-Konsole** (F12 → Konsole): Jeder Datenbank-Aufruf erscheint als

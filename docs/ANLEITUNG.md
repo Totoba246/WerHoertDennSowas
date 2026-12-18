@@ -190,6 +190,7 @@ Browser direkt zu einem Spotify-Gerät macht (ganz ohne sichtbaren Player).
 | --- | --- |
 | „Keine Verbindung zur Datenbank“ | URL oder Key in `assets/config.js` falsch, oder Schritt 1 fehlt. |
 | Login: „Could not find the function …“ | `schema.sql` wurde noch nicht (vollständig) ausgeführt. Nochmal Schritt 1. |
+| Suche: „gesperrt“ / 429 | Spotify-Kontingent unserer App ist aufgebraucht (gilt für alle, auch für „Mit Spotify verbinden“). Spotify nennt keine Zahlen; nach sehr vielen Suchen kann die Sperre bis etwa einen Tag dauern. Abwarten. Die Website fragt dann eine Weile gar nicht mehr nach, damit es nicht schlimmer wird. Gespeicherte Listen sind nicht betroffen. |
 | Suche: „Nicht angemeldet“ (401) | „Verify JWT“ bei der Edge Function ist noch an (Schritt 2.5). |
 | Suche: „Spotify-Login fehlgeschlagen“ | Secrets falsch geschrieben oder Client Secret falsch. Supabase → Edge Functions → Secrets prüfen. |
 | Suche: „Failed to fetch“ | Edge Function heißt nicht genau `spotify-search` oder ist nicht deployt. |

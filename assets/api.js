@@ -71,12 +71,37 @@ export async function currentAccount() {
 }
 
 // ---- Spotify-Suche über die Edge Function --------------------------
+// Spotify zählt jede Suche gegen ein Tageskontingent unserer App (für alle
+// Spielerinnen und Spieler zusammen). Deshalb: gleiche Suchen nur einmal
+// schicken, und wenn das Kontingent aufgebraucht ist, eine Weile gar nicht fragen.
+const searchCache = new Map();
+const BLOCK_KEY = "whds_spotify_blocked_until";
+function blockedMessage(until) {
+  const time = new Date(until).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+  return `Die Spotify-Suche ist gerade gesperrt, weil unser Kontingent bei Spotify für heute aufgebraucht ist. Das betrifft alle, nicht nur dich. Deine Liste ist sicher gespeichert. Nächster Versuch ab ${time} Uhr, sonst einfach später nochmal.`;
+}
+
 export async function searchSpotify(q) {
-  // Bei „zu viele Anfragen“ (429) von Spotify kurz warten und es noch zweimal versuchen.
-  for (const wait of [3000, 8000, null]) {
+  const key = q.trim().toLowerCase();
+  if (searchCache.has(key)) return searchCache.get(key);
+  const until = Number(localStorage.getItem(BLOCK_KEY) || 0);
+  if (until > Date.now()) {
+    const err = new Error(blockedMessage(until)); err.rateLimited = true; err.quota = true; throw err;
+  }
+  // Kurze Bremse (429 ohne Kontingent-Ende): warten und es noch einmal versuchen.
+  for (const wait of [4000, null]) {
     try {
-      return await searchSpotifyOnce(q);
+      const tracks = await searchSpotifyOnce(q);
+      if (searchCache.size > 300) searchCache.clear();
+      searchCache.set(key, tracks);
+      return tracks;
     } catch (e) {
+      if (e.quota) {
+        const next = Date.now() + Math.min(Math.max((e.retryAfter || 0) * 1000, 15 * 60 * 1000), 24 * 3600 * 1000);
+        localStorage.setItem(BLOCK_KEY, String(next));
+        e.message = blockedMessage(next);
+        throw e;
+      }
       if (!e.rateLimited || wait === null) throw e;
       await new Promise((r) => setTimeout(r, wait));
     }
@@ -106,6 +131,9 @@ async function searchSpotifyOnce(q) {
     if (res.status === 429 || /\(429\)/.test(data.error || "")) {
       const err = new Error("Spotify bremst gerade, weil kurz hintereinander sehr viele Suchen kamen. Bitte ein paar Minuten warten und dann nochmal suchen.");
       err.rateLimited = true;
+      err.retryAfter = Number(data.retry_after) || 0;
+      // Kontingent aufgebraucht (nicht nur kurz zu schnell): dann hilft kein schneller neuer Versuch.
+      err.quota = /QUOTA_EXCEEDED/i.test(`${data.reason || ""} ${data.detail || ""}`) || err.retryAfter > 120;
       throw err;
     }
     throw new Error(data.error || `Suche fehlgeschlagen (${res.status})`);
