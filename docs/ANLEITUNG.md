@@ -64,6 +64,11 @@ Genauso mit `supabase/updates/2026-12-17_anekdoten.sql`. Ohne dieses Update
 läuft alles wie bisher, nur das Speichern einer Anekdote meldet
 „Could not find the function set_song_anecdote“.
 
+### Update 18.12.2026: mehr als 100 Songs
+
+Genauso mit `supabase/updates/2026-12-18_500_songs.sql`. Danach sind bis zu
+500 Songs pro Liste möglich. Ohne das Update bleibt es bei 100.
+
 ## 4. Alles allein testen
 
 1. Öffne <https://totoba246.github.io/WerHoertDennSowas/admin/> und logge dich

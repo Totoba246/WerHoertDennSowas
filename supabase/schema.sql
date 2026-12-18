@@ -276,8 +276,9 @@ begin
   if coalesce(btrim(p_song->>'title'), '') = '' or coalesce(btrim(p_song->>'artist'), '') = '' then
     raise exception 'Titel und Interpret fehlen.';
   end if;
-  if (select count(*) from public.songs where account_id = t.id) >= 100 then
-    raise exception 'Mehr als 100 Songs gehen nicht.';
+  -- Nur eine Schutzgrenze gegen Versehen (z. B. Doppelklick-Schleifen), keine Spielregel.
+  if (select count(*) from public.songs where account_id = t.id) >= 500 then
+    raise exception 'Mehr als 500 Songs gehen nicht.';
   end if;
   if exists (select 1 from public.songs where account_id = t.id and spotify_id = sid) then
     raise exception 'Dieser Song ist schon in der Liste.';

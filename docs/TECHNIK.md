@@ -142,6 +142,7 @@ frische Einrichtung reicht also `schema.sql` allein).
 
 - `2026-12-13_plot_twist.sql`: Plot-Twist-Grenze 1 pro 7 Songs statt fest 2.
 - `2026-12-17_anekdoten.sql`: Spalte `anecdote` und Funktion `set_song_anecdote`.
+- `2026-12-18_500_songs.sql`: bis zu 500 Songs pro Liste (vorher 100). Nur eine Schutzgrenze, keine Spielregel.
 
 ## Fehlersuche
 

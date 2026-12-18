@@ -143,4 +143,12 @@ test("Einstellbare Wertung", () => {
   for (let i = 0; i < 20; i++) assert.equal(pickDistorter(only), "wackel");
 });
 
+test("lange Listen kommen nicht öfter dran", () => {
+  const many = { id: "viel", songs: Array.from({ length: 200 }, (_, i) => song("V" + i)) };
+  const few = { id: "wenig", songs: Array.from({ length: 15 }, (_, i) => song("W" + i)) };
+  const count = { viel: 0, wenig: 0 };
+  for (let i = 0; i < 4000; i++) count[pickSong([many, few], ["viel", "wenig"]).pickedFrom]++;
+  assert.ok(Math.abs(count.viel - count.wenig) < 400, JSON.stringify(count));
+});
+
 console.log(`\nAlle ${n} Regel-Tests OK`);
