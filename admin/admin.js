@@ -168,11 +168,12 @@ function viewAccounts() {
 // Sucht sie bei Spotify erneut und speichert das Jahr des Albums.
 // Zeigt nur Zahlen, keine Songs (du spielst ja selbst mit).
 let yearLogText = "";
+const YEAR_PAUSE = 1500; // ms zwischen zwei Spotify-Suchen
 function yearCard() {
   const log = h("p", { class: "hint" }, yearLogText);
   return h("div", { class: "card" },
     h("h2", {}, "📅 Erscheinungsjahre nachtragen"),
-    h("p", { class: "hint" }, "Neue Songs bekommen das Jahr automatisch. Für ältere Songs sucht dieser Knopf das Jahr bei Spotify (dauert etwa 1 Sekunde pro Song). Es werden nur Zahlen angezeigt, keine Songs. Vorher muss das SQL-Update 2026-12-18_jahr.sql eingespielt sein."),
+    h("p", { class: "hint" }, "Neue Songs bekommen das Jahr automatisch. Für ältere Songs sucht dieser Knopf das Jahr bei Spotify (dauert etwa 3 Sekunden pro Song, damit Spotify nicht bremst). Es werden nur Zahlen angezeigt, keine Songs. Vorher muss das SQL-Update 2026-12-18_jahr.sql eingespielt sein."),
     h("button", { class: "secondary", onclick: (e) => act(() => fillYears(e.target, log)) }, "Jahre nachtragen"),
     log);
 }
@@ -181,10 +182,11 @@ const normText = (t) => (t || "").toLowerCase().normalize("NFD").replace(/[\u030
 
 async function findYear(song) {
   const artist = song.artist.split(",")[0];
+  // Höchstens zwei Suchen pro Song, mit Pause, damit Spotify nicht bremst.
   const queries = [`track:${song.title} artist:${artist}`, `${song.title} ${artist}`];
-  if (song.album) queries.push(`${song.title} ${artist} ${song.album}`);
   let fallback = null;
-  for (const q of queries) {
+  for (const [i, q] of queries.entries()) {
+    if (i) await new Promise((r) => setTimeout(r, YEAR_PAUSE));
     const res = await searchSpotify(q);
     const exact = res.find((t) => t.spotify_id === song.spotify_id);
     if (exact) return exact.year || null;
@@ -213,8 +215,16 @@ async function fillYears(btn, log) {
             await rpc("set_song_year", { p_song_id: s.id, p_year: year, p_account_id: a.id });
             done++;
           } else missing++;
-        } catch (e) { console.warn("[jahr]", e); failed++; }
-        await new Promise((r) => setTimeout(r, 300));
+        } catch (e) {
+          if (e.rateLimited) {
+            yearLogText = `Angehalten: Spotify bremst gerade. ${done} Jahre ergänzt. Bitte in einer Stunde nochmal drücken, es geht dann bei den fehlenden Songs weiter.`;
+            log.textContent = yearLogText;
+            toast("Spotify bremst gerade, Jahre nachtragen angehalten.", "error");
+            return;
+          }
+          console.warn("[jahr]", e); failed++;
+        }
+        await new Promise((r) => setTimeout(r, YEAR_PAUSE));
       }
     }
     yearLogText = `Fertig: ${done} Jahre ergänzt${missing ? `, bei ${missing} Songs nichts gefunden` : ""}${failed ? `, ${failed} Fehler (einfach nochmal drücken)` : ""}.`;

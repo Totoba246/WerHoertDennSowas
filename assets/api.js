@@ -72,6 +72,18 @@ export async function currentAccount() {
 
 // ---- Spotify-Suche über die Edge Function --------------------------
 export async function searchSpotify(q) {
+  // Bei „zu viele Anfragen“ (429) von Spotify kurz warten und es noch zweimal versuchen.
+  for (const wait of [3000, 8000, null]) {
+    try {
+      return await searchSpotifyOnce(q);
+    } catch (e) {
+      if (!e.rateLimited || wait === null) throw e;
+      await new Promise((r) => setTimeout(r, wait));
+    }
+  }
+}
+
+async function searchSpotifyOnce(q) {
   const url = `${CONFIG.SUPABASE_URL}/functions/v1/${CONFIG.SEARCH_FUNCTION || "spotify-search"}`;
   let res;
   try {
@@ -91,6 +103,11 @@ export async function searchSpotify(q) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     console.error("[spotify-search]", res.status, data);
+    if (res.status === 429 || /\(429\)/.test(data.error || "")) {
+      const err = new Error("Spotify bremst gerade, weil kurz hintereinander sehr viele Suchen kamen. Bitte ein paar Minuten warten und dann nochmal suchen.");
+      err.rateLimited = true;
+      throw err;
+    }
     throw new Error(data.error || `Suche fehlgeschlagen (${res.status})`);
   }
   return data.tracks || [];

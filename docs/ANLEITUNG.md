@@ -74,7 +74,7 @@ Genauso mit `supabase/updates/2026-12-18_500_songs.sql`. Danach sind bis zu
 Genauso mit `supabase/updates/2026-12-18_jahr.sql`. Danach wird bei neuen
 Songs das Jahr mitgespeichert und in den Listen und der Auflösung angezeigt.
 Für Songs, die schon in den Listen stehen: im Admin-Bereich unter **Konten**
-ganz unten auf **Jahre nachtragen** klicken (dauert etwa 1 Sekunde pro Song,
+ganz unten auf **Jahre nachtragen** klicken (dauert etwa 3 Sekunden pro Song, damit Spotify nicht bremst;
 zeigt nur Zahlen, keine Songs). Das Jahr ist das Erscheinungsjahr des Albums
 bei Spotify, bei Best-of-Alben oder Remastern also manchmal später als das
 Original.
