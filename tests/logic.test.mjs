@@ -180,7 +180,16 @@ test("Bluff-Modus: Fremdsongs", () => {
   assert.equal(r.correct, false); assert.equal(r.cards, 0); assert.equal(r.otherCards, 2); assert.equal(r.guessChips, -1);
   r = evaluateGuess({ owners: ["anna"], guessIds: [NOBODY] });
   assert.equal(r.correct, false); assert.equal(r.cards, 0); assert.equal(r.otherCards, 0);
-  assert.equal(mergeSettings({}).decoyPercent, 0);
+  assert.equal(mergeSettings({}).bluffDecoyPercent, 25);
+  // Bluff-Modus: getäuscht = Karte fürs andere Team, auch bei echten Songs
+  r = evaluateGuess({ owners: ["anna"], guessIds: ["ben"], fooledCards: 1 });
+  assert.equal(r.otherCards, 1); assert.equal(r.cards, 0);
+  r = evaluateGuess({ owners: ["anna"], guessIds: [NOBODY], fooledCards: 1 });
+  assert.equal(r.otherCards, 1);
+  r = evaluateGuess({ owners: ["anna"], guessIds: ["anna"], fooledCards: 1 });
+  assert.equal(r.otherCards, 0); assert.equal(r.cards, 1);
+  r = evaluateGuess({ owners: ["anna"], guessIds: ["ben"] });
+  assert.equal(r.otherCards, 0);
 });
 
 test("Jeder gegen jeden: Wertung", () => {

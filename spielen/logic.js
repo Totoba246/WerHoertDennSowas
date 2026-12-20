@@ -106,7 +106,10 @@ export const DEFAULT_SETTINGS = {
   distorters: { hoch: true, tief: true, baby: true, kaktus: true, alien: true, wackel: true },
   lyricsLines: 4,         // Lyrics-Karte: so viele Zeilen werden zuerst gezeigt (Rest bis zum Ende auf Knopfdruck)
   ffaFoolCards: 1,        // Jeder gegen jeden: Karten für den Besitzer pro getäuschter Person
-  decoyPercent: 0,        // Bluff-Modus: so viel % der Songs kommen von der Standardliste (0 = aus)
+  // Spielmodus Bluff (Teams, das andere Team pokert, dazu Fremdsongs):
+  bluffDecoyPercent: 25,  // so viel % der Songs kommen von der Standardliste
+  bluffFooledCards: 1,    // falsch getippt (getäuscht): Karten fürs andere Team
+  pokerSeconds: 60,       // Länge der Pokerrunde
   decoyFoundCards: 1,     // „Gehört niemandem“ richtig erkannt: Karten
   decoyFooledCards: 1,    // auf einen Fremdsong reingefallen: Karten fürs andere Team
   singenLyrics: true,     // Singen: Songtext zum Mitlesen anzeigen
@@ -318,7 +321,7 @@ export function maxPlotTwists(songCount) {
 // Ergebnis: { correct, cards, guessChips, otherCards, lines:[Text] }
 export function evaluateGuess({ owners, guessIds, jokerOwners = [], isBluff = false, bet = 0, geheimUnanimous = false,
   guiltyMultiplier = 2, plotTwistCards = 1, plotTwistChips = 1, geheimChips = 1,
-  isDecoy = false, decoyFoundCards = 1, decoyFooledCards = 1 }) {
+  isDecoy = false, decoyFoundCards = 1, decoyFooledCards = 1, fooledCards = 0 }) {
   const lines = [];
   const guess = [...new Set(guessIds)];
   const saidNobody = guess.includes(NOBODY);
@@ -330,6 +333,7 @@ export function evaluateGuess({ owners, guessIds, jokerOwners = [], isBluff = fa
     else { otherCards = decoyFooledCards; lines.push(`Auf den Fremdsong reingefallen: +${decoyFooledCards} Karte${decoyFooledCards !== 1 ? "n" : ""} für das andere Team`); }
   } else if (saidNobody) {
     lines.push("Der Song gehört doch jemandem: keine Karte");
+    if (fooledCards) { otherCards += fooledCards; lines.push(`Getäuscht: +${fooledCards} Karte${fooledCards !== 1 ? "n" : ""} für das andere Team`); }
   } else if (correct) {
     cards = guess.length;
     lines.push(guess.length > 1 ? `${guess.length} richtige Personen genannt: +${guess.length} Karten` : "Richtig zugeordnet: +1 Karte");
@@ -337,10 +341,9 @@ export function evaluateGuess({ owners, guessIds, jokerOwners = [], isBluff = fa
     const extra = gp * Math.max(0, guiltyMultiplier - 1);
     if (gp && extra) { cards += extra; lines.push(`Guilty Pleasure erraten: zählt ${guiltyMultiplier}-fach (+${extra} Karte${extra !== 1 ? "n" : ""})`); }
     if (owners.length > guess.length) lines.push(`Der Song gehört ${owners.length} Personen – ihr habt ${guess.length} davon genannt.`);
-  } else if (guess.length > 1) {
-    lines.push("Mindestens eine genannte Person ist falsch: keine Karte");
   } else {
-    lines.push("Falsch zugeordnet: keine Karte");
+    lines.push(guess.length > 1 ? "Mindestens eine genannte Person ist falsch: keine Karte" : "Falsch zugeordnet: keine Karte");
+    if (fooledCards) { otherCards += fooledCards; lines.push(`Getäuscht: +${fooledCards} Karte${fooledCards !== 1 ? "n" : ""} für das andere Team`); }
   }
   if (isBluff) {
     if (correct) { guessChips += plotTwistChips; lines.push(`Plot Twist durchschaut: +${plotTwistChips} Chip${plotTwistChips !== 1 ? "s" : ""}`); }

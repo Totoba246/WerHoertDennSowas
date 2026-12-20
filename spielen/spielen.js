@@ -191,12 +191,15 @@ async function renderSetup() {
         h("input", { type: "checkbox", checked: s.singenLyrics, "data-setting": "singenLyrics", onchange: (e) => (s.singenLyrics = e.target.checked) }),
         " 📜 Songtext zum Mitlesen anzeigen (Bildschirm zur singenden Person drehen)"),
     ),
-    h("h3", {}, "🎭 Bluff-Modus: Fremdsongs"),
-    h("div", { class: "grid2" },
-      num("decoyPercent", "So viel % der Songs kommen von der Standardliste (0 = aus)", 0, 60),
-      h("p", { class: "hint", style: "align-self:end" }, decoySongs.length
-        ? `Die Standardliste hat ${decoySongs.length} Songs. Beim Raten gibt es dann den Knopf „🎭 Gehört niemandem“.`
-        : "Noch keine Standardliste: im Admin unter Konten anlegen.")),
+    setup.mode === "bluff" ? h("div", {},
+      h("h3", {}, "🃏 Bluff"),
+      h("div", { class: "grid3" },
+        num("bluffDecoyPercent", "So viel % Fremdsongs von der Standardliste", 0, 80),
+        num("pokerSeconds", "Pokerrunde (Sekunden)", 10, 300),
+        num("bluffFooledCards", "Getäuscht: Karten fürs andere Team", 0, 5)),
+      h("p", { class: "hint" }, decoySongs.length
+        ? `Die Standardliste hat ${decoySongs.length} Songs. Beim Raten gibt es den Knopf „🎭 Gehört niemandem“.`
+        : "Noch keine Standardliste: im Admin unter Konten anlegen. Ohne sie gibt es nur echte Songs.")) : null,
     h("details", { class: "advanced" },
       h("summary", {}, h("b", {}, "Alle weiteren Einstellungen")),
       h("h3", {}, "⏱ Zeiten (Sekunden)"),
@@ -272,9 +275,12 @@ async function renderSetup() {
         h("span", { class: "muted" }, setup.isTest ? "Nur Testkonten, ihre gespielten Songs lassen sich zurücksetzen." : "Mit den echten Listen. Gespielte Songs kommen nie wieder.")),
       h("h3", {}, "Spielmodus"),
       h("div", { class: "row" },
-        h("button", { class: setup.mode === "teams" ? "secondary" : "", onclick: () => { setup.mode = "teams"; setup.assign = {}; renderSetup(); } }, "👥 Zwei Teams"),
+        h("button", { class: setup.mode === "teams" ? "secondary" : "", onclick: () => { if (setup.mode === "ffa") setup.assign = {}; setup.mode = "teams"; renderSetup(); } }, "👥 Zwei Teams"),
+        h("button", { class: setup.mode === "bluff" ? "secondary" : "", onclick: () => { if (setup.mode === "ffa") setup.assign = {}; setup.mode = "bluff"; renderSetup(); } }, "🃏 Bluff"),
         h("button", { class: setup.mode === "ffa" ? "secondary" : "", onclick: () => { setup.mode = "ffa"; setup.assign = {}; renderSetup(); } }, "🎯 Jeder gegen jeden"),
-        h("span", { class: "muted" }, setup.mode === "ffa"
+        h("span", { class: "muted" }, setup.mode === "bluff"
+          ? "Zwei Teams, aber das andere Team darf in einer Pokerrunde alles behaupten: „Der ist meiner!“, „Der ist bestimmt nicht von mir!“. Dazu kommen Fremdsongs, die niemandem gehören. Wer sich täuschen lässt, schenkt dem anderen Team eine Karte."
+          : setup.mode === "ffa"
           ? "Songs kommen von allen. Alle zeigen gleichzeitig auf die Person, der der Song gehört. Wer richtig liegt, bekommt eine Karte, der Besitzer eine für jede Person, die er täuscht. Tipp: Ziel eher 20 bis 25 Karten, weil pro Song viele Karten verteilt werden. Pantomime, Summen, Singen, Intro und Geheimabstimmung gibt es hier nicht, Chips auch nicht."
           : "Ein Team rät die Songs des anderen Teams.")),
       h("h3", {}, setup.mode === "ffa" ? "Wer spielt mit?" : "Teams"), teamBox,
@@ -337,6 +343,7 @@ async function createGame() {
   const s = setup.settings;
   localStorage.setItem(LS_SETTINGS, JSON.stringify(s));
   const state = {
+    mode: setup.mode === "bluff" ? "bluff" : "teams",
     teamsState: teams.map(() => ({ cards: 0, chips: s.startChips })),
     turnTeam: Math.random() < 0.5 ? 0 : 1,
     turnNo: 1,
@@ -413,6 +420,7 @@ function setPlayerVisible(show) {
 const st = () => game.state;
 const cur = () => game.state.current;
 const isFfa = () => game?.state?.mode === "ffa";
+const isBluffMode = () => game?.state?.mode === "bluff";
 // Kartentext, im Modus „Jeder gegen jeden“ ggf. angepasst.
 const cardText = (card) => (isFfa() && card.id === "einwort"
   ? "Alle sagen reihum ein Wort, warum der Song zu ihnen passt. Nur wem er gehört, meint es ehrlich, alle anderen bluffen."
@@ -504,6 +512,8 @@ function viewIdle() {
     isFfa() ? h("h2", {}, `🎯 Song ${st().turnNo}`) : h("h2", { style: `color:${TEAM_COLORS[st().turnTeam]}` }, `${team.name} ist dran`),
     isFfa()
       ? h("p", { class: "muted" }, "Der Song kann von allen kommen, auch von dir. Gehört er dir: Pokerface!")
+      : isBluffMode()
+      ? h("p", { class: "muted" }, `🃏 Bluff: Der Song kommt von ${game.teams[opponentIdx()].name} (${opponentIds().map(nameOf).join(", ")}) oder von der Standardliste. Glaubt niemandem!`)
       : h("p", { class: "muted" }, `Ihr ratet einen Song von ${game.teams[opponentIdx()].name}: ${opponentIds().map(nameOf).join(", ")}`),
     h("button", { class: "primary big", onclick: () => act(drawTurn) }, "🎲 Song ziehen"),
     h("div", { style: "margin-top:24px" },
@@ -517,7 +527,7 @@ function viewIdle() {
 
 async function drawTurn() {
   const playedNow = new Set(st().playedNow);
-  const wantDecoy = game.settings.decoyPercent > 0 && Math.random() * 100 < game.settings.decoyPercent;
+  const wantDecoy = isBluffMode() && Math.random() * 100 < game.settings.bluffDecoyPercent;
   const song = (wantDecoy && pickDecoy(decoySongs, pool, playedNow)) || pickSong(pool, isFfa() ? allGameIds() : opponentIds(), playedNow);
   if (!song) {
     toast(isFfa() ? "Es gibt keine ungespielten Songs mehr." : `${game.teams[opponentIdx()].name} hat keine ungespielten Songs mehr.`, "error");
@@ -841,6 +851,36 @@ function lyricsBox(c) {
   );
 }
 
+// Bluff-Modus: Pokerrunde vor dem Tipp. Das andere Team darf alles behaupten.
+let pokerTick = null;
+function pokerBox(c) {
+  const secs = game.settings.pokerSeconds;
+  const left = () => Math.ceil((c.pokerEnd - Date.now()) / 1000);
+  const show = (el) => {
+    const l = left();
+    el.textContent = l > 0 ? l : "Zeit um!";
+    el.classList.toggle("low", l <= 5);
+    if (l <= 0 && !c.pokerBeeped) { c.pokerBeeped = true; beep(); }
+    return l > 0;
+  };
+  const timerEl = h("div", { class: "timer mini", id: "pokertimer" }, secs);
+  if (c.pokerEnd) {
+    show(timerEl);
+    // Eigener Takt, damit die Zeit weiterläuft, auch wenn ihr währenddessen schon Personen antippt.
+    if (!pokerTick) pokerTick = setInterval(() => {
+      const el = document.getElementById("pokertimer");
+      if (!el || !show(el)) { clearInterval(pokerTick); pokerTick = null; }
+    }, 500);
+  }
+  return h("div", { class: "box pokerbox" },
+    h("b", {}, "🃏 Pokerrunde"),
+    h("p", {}, `Jetzt darf ${game.teams[opponentIdx()].name} bluffen: „Der ist meiner!“, „Von mir ist der sicher nicht!“, „Den hat niemand von uns.“ Alles darf gelogen sein, auch die Wahrheit kann ein Bluff sein. Ihr dürft Fragen stellen.`),
+    h("div", { class: "row", style: "justify-content:center;align-items:center" },
+      c.pokerEnd ? null : h("button", { class: "secondary", onclick: () => { c.pokerEnd = Date.now() + secs * 1000; save(); renderGame(); } }, `⏱ Pokerrunde starten (${secs} s)`),
+      timerEl),
+    h("p", { class: "hint" }, `Lasst ihr euch täuschen (falsche Person oder „niemand“ bei einem echten Song), bekommt ${game.teams[opponentIdx()].name} ${game.settings.bluffFooledCards} Karte${game.settings.bluffFooledCards !== 1 ? "n" : ""}.`));
+}
+
 // Chips für Titel + Interpret (Werte aus den Einstellungen).
 function titleGain(c) {
   const s = game.settings;
@@ -894,7 +934,7 @@ function viewGuess() {
         renderGame();
       },
     }, nameOf(id));
-  }), game.settings.decoyPercent > 0 ? h("button", {
+  }), isBluffMode() ? h("button", {
     class: `nobody ${c.guess.includes(NOBODY) ? "sel" : ""}`,
     onclick: () => { c.multi = false; c.guess = c.guess.includes(NOBODY) ? [] : [NOBODY]; renderGame(); },
   }, "🎭 Gehört niemandem") : null);
@@ -926,6 +966,7 @@ function viewGuess() {
     filterActive(c) ? filterBox(c) : c.lyrics ? lyricsBox(c) : !card?.timed ? h("p", { class: "muted" }, "Oben ▶ drücken zum Abspielen.") : null,
     c.song.anecdotes?.length ? h("p", {}, h("span", { class: "badge anecdote" }, "📖 Anekdote"),
       ` Zu diesem Song gibt es eine Anekdote. Nach der Auflösung dürft ihr sie erraten (${ANECDOTE_REWARDS[game.settings.anecdoteReward]?.label || "2 Chips"}).`) : null,
+    isBluffMode() ? pokerBox(c) : null,
     titleBox,
     h("h2", {}, "Wem gehört der Song?"),
     people,
@@ -970,6 +1011,7 @@ async function submitGuess() {
   const res = evaluateGuess({
     owners: c.song.owners, guessIds: c.guess, isDecoy: !!c.song.decoy,
     decoyFoundCards: game.settings.decoyFoundCards, decoyFooledCards: game.settings.decoyFooledCards,
+    fooledCards: isBluffMode() ? game.settings.bluffFooledCards : 0,
     jokerOwners: c.song.jokerOwners, isBluff: c.song.bluffOwners.length > 0,
     bet: c.noChips ? 0 : c.bet, geheimUnanimous: c.event === "geheim" && c.geheim,
     guiltyMultiplier: game.settings.guiltyMultiplier, plotTwistCards: game.settings.plotTwistCards,
@@ -982,7 +1024,7 @@ async function submitGuess() {
   c.result = res;
   c.phase = "reveal";
   st().playedNow.push(c.song.spotify_id);
-  logHistory(`${game.teams[gi].name} tippt ${c.guess.map(nameOf).join(" + ")} für „${c.song.title}“${c.song.year ? ` [${c.song.year}]` : ""} (${c.song.decoy ? "Standardliste" : c.song.owners.map(nameOf).join(" + ")}): ${res.correct ? "richtig" : "falsch"}, +${res.cards} Karte(n)${res.otherCards ? `; ${c.song.decoy ? "Fremdsong" : "Plot Twist"}: +${res.otherCards} Karte für ${game.teams[oi].name}` : ""}`);
+  logHistory(`${game.teams[gi].name} tippt ${c.guess.map(nameOf).join(" + ")} für „${c.song.title}“${c.song.year ? ` [${c.song.year}]` : ""} (${c.song.decoy ? "Standardliste" : c.song.owners.map(nameOf).join(" + ")}): ${res.correct ? "richtig" : "falsch"}, +${res.cards} Karte(n)${res.otherCards ? `; +${res.otherCards} Karte${res.otherCards !== 1 ? "n" : ""} für ${game.teams[oi].name}` : ""}`);
   checkWinner();
   // In der Datenbank für alle Besitzer als gespielt markieren …
   await rpc("game_mark_played", { p_game_id: game.id, p_spotify_id: c.song.spotify_id, p_is_test: game.is_test });
@@ -1079,8 +1121,7 @@ function viewFfaGuess() {
     c.song.anecdotes?.length ? h("p", {}, h("span", { class: "badge anecdote" }, "📖 Anekdote"), " Zu diesem Song gibt es eine Anekdote. Sie wird nach der Auflösung vorgelesen.") : null,
     h("div", { class: "box", style: "text-align:center" },
       h("h2", { style: "margin-top:0" }, "Wem gehört der Song?"),
-      h("p", {}, "Überlegt kurz, dann zählt laut bis drei und ", h("b", {}, "alle zeigen gleichzeitig"), " auf die Person, der der Song gehört",
-        game.settings.decoyPercent > 0 ? " (oder auf die Decke für 🎭 „gehört niemandem“)" : "", "."),
+      h("p", {}, "Überlegt kurz, dann zählt laut bis drei und ", h("b", {}, "alle zeigen gleichzeitig"), " auf die Person, der der Song gehört."),
       h("p", { class: "hint" }, "Wem der Song gehört, zeigt zum Bluffen auch auf jemanden und verrät nichts. Merkt euch, wer auf wen gezeigt hat."),
       h("button", { class: "primary big", onclick: () => act(ffaReveal) }, "🔍 Auflösen")),
   );

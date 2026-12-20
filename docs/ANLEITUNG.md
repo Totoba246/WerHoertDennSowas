@@ -135,13 +135,14 @@ Admin-Account einloggen → ganz unten **Passwort ändern**.
 Die Spieler können sich jederzeit wieder einloggen und sehen immer ihre
 aktuelle Liste. Doppelte Songs in der eigenen Liste verhindert die Seite.
 
-## Bluff-Modus: Standardliste (optional)
+## Spielmodus Bluff: Standardliste (optional)
 
-Für Fremdsongs im Bluff-Modus: Admin → **Konten** → **🎭 Standardliste** →
+Für Fremdsongs im Spielmodus 🃏 Bluff: Admin → **Konten** → **🎭 Standardliste** →
 „Standardliste anlegen“. Das kopiert die Songs der Testkonten (ohne
 Spotify-Suche). Mit „Weitere Songs bei Spotify suchen“ kommen bis zu 60
 weitere Songs pro Klick dazu (langsam, damit Spotify nicht sperrt; am besten
-an verschiedenen Tagen). Im Spiel unter „Regeln“ den Anteil in % einstellen.
+an verschiedenen Tagen). Beim Spielstart „🃏 Bluff“ wählen, unter „Regeln“
+lässt sich der Anteil Fremdsongs einstellen (Standard 25 %).
 
 ## 7. Spieleabend
 

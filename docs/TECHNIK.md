@@ -138,7 +138,11 @@ Verhalten, in `spielen.js` bei `viewGuess`/`viewTimed` ergänzen.
 
 ## Spielmodi
 
-- **Bluff-Modus (Fremdsongs):** Konto mit Benutzername `standardliste`
+- **Bluff (`state.mode = "bluff"`):** Teamspiel plus Pokerrunde
+  (`pokerBox`, `settings.pokerSeconds`, Zeit in `c.pokerEnd`), Fremdsongs mit
+  `settings.bluffDecoyPercent`, und jede Täuschung gibt dem anderen Team
+  `bluffFooledCards` (`evaluateGuess`, Parameter `fooledCards`).
+  Fremdsongs: Konto mit Benutzername `standardliste`
   (`DECOY_USERNAME`, normales Spielerkonto, wird überall herausgefiltert).
   `loadPool` (spielen.js) trennt es vom Pool; im Testspiel wird es über
   `admin_list_accounts` + `my_songs` geholt. `pickDecoy` (logic.js) nimmt nur
