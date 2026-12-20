@@ -510,7 +510,7 @@ async function lrclib(path, params) {
 }
 async function findLyrics(song, count) {
   const plain = await fetchPlainLyrics(song);
-  return plain ? pickLyricLines(plain, song.title, count, 4) : null;
+  return plain ? pickLyricLines(plain, song.title, count) : null;
 }
 // Ganzer Songtext (ohne Zeitstempel) oder null.
 async function fetchPlainLyrics(song) {
@@ -741,11 +741,16 @@ function filterBox(c) {
 // Lyrics-Karte: Zeilen zeigen, auf Wunsch eine weitere.
 function lyricsBox(c) {
   const card = cardOf(c);
-  const more = c.lyricsShown < c.lyrics.length;
+  const left = c.lyrics.length - c.lyricsShown;
+  const more = (n) => { c.lyricsShown = Math.min(c.lyrics.length, c.lyricsShown + n); save(); renderGame(); };
   return h("div", { class: "box lyricsbox" },
     h("b", {}, `${card.icon} ${card.name}`), " ", h("span", { class: "muted" }, card.text),
     h("blockquote", { class: "lyrics" }, c.lyrics.slice(0, c.lyricsShown).map((l) => h("div", {}, l))),
-    more ? h("button", { class: "ghost small", onclick: () => { c.lyricsShown++; save(); renderGame(); } }, "＋ Noch eine Zeile") : null,
+    left > 0 ? h("div", { class: "row", style: "justify-content:center" },
+      h("button", { class: "ghost small", onclick: () => more(1) }, "＋ Noch eine Zeile"),
+      left > 1 ? h("button", { class: "ghost small", onclick: () => more(5) }, `＋ Noch ${Math.min(5, left)} Zeilen`) : null,
+      h("span", { class: "hint" }, `noch ${left} Zeile${left > 1 ? "n" : ""} bis zum Ende`))
+      : h("p", { class: "hint" }, "Das war der ganze Rest des Songtexts."),
   );
 }
 

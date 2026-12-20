@@ -1,7 +1,7 @@
 // Tests für die Spielregeln. Ausführen mit:  node tests/logic.test.mjs
 import assert from "node:assert/strict";
 import {
-  evaluateGuess, pickSong, describeSong, strikeOption, drawEvent, mergeSettings, maxPlotTwists, eventTotal, EVENT_CARDS, pickKaraoke, pickDistorter, pickLyricLines,
+  evaluateGuess, pickSong, describeSong, strikeOption, drawEvent, mergeSettings, maxPlotTwists, eventTotal, EVENT_CARDS, pickKaraoke, pickDistorter, pickLyricLines, TITLE_MASK,
 } from "../spielen/logic.js";
 
 let n = 0;
@@ -151,15 +151,20 @@ test("lange Listen kommen nicht öfter dran", () => {
   assert.ok(Math.abs(count.viel - count.wenig) < 400, JSON.stringify(count));
 });
 
-test("Lyrics-Zeilen ohne Titel", () => {
-  const text = "[Verse 1]\nZeile eins\nZeile zwei\nZeile drei\nZeile vier\nZeile fünf\n\n[Chorus]\nOh Mein Lied, mein Lied\nZeile sechs";
+test("Lyrics: Start ohne Titel, danach alles bis zum Ende, Titel geschwärzt", () => {
+  const text = "[Verse 1]\nZeile eins\nZeile zwei\nZeile drei\nZeile vier\nZeile fünf\n\n[Chorus]\nOh Mein Lied, mein Lied\nZeile sechs\nMEIN-LIED!";
   for (let k = 0; k < 30; k++) {
-    const l = pickLyricLines(text, "Mein Lied", 3, 2);
-    assert.ok(l.length >= 3 && l.length <= 5, String(l.length));
-    assert.ok(l.every((x) => !/mein lied/i.test(x) && !x.startsWith("[")), l.join("|"));
+    const l = pickLyricLines(text, "Mein Lied (Remastered 2011)", 3);
+    assert.ok(l.length >= 3, String(l.length));
+    assert.ok(l.slice(0, 3).every((x) => !x.includes(TITLE_MASK)), l.join("|"));
+    assert.ok(l.every((x) => !/mein\W+lied/i.test(x) && !x.startsWith("[")), l.join("|"));
+    assert.equal(l[l.length - 1], `${TITLE_MASK}!`);
   }
-  assert.equal(pickLyricLines("Mein Lied\nMein Lied", "Mein Lied", 1, 0), null);
+  const l = pickLyricLines(text, "Mein Lied", 3, () => 0);
+  assert.deepEqual(l, ["Zeile eins", "Zeile zwei", "Zeile drei", "Zeile vier", "Zeile fünf", `Oh ${TITLE_MASK}, ${TITLE_MASK}`, "Zeile sechs", `${TITLE_MASK}!`]);
+  assert.equal(pickLyricLines("Mein Lied\nMein Lied", "Mein Lied", 1), null);
   assert.equal(pickLyricLines("", "X"), null);
+  assert.deepEqual(pickLyricLines("Café del Mar hier\nNix\nNix2", "Cafe del Mar", 1, () => 0), ["Nix", "Nix2"]);
 });
 
 console.log(`\nAlle ${n} Regel-Tests OK`);

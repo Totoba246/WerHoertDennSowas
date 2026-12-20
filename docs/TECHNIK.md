@@ -112,9 +112,10 @@ Karte „Lyrics“: Spotify gibt keine Songtexte heraus. `findLyrics` (spielen.j
 fragt deshalb [LRCLIB](https://lrclib.net/docs) (kostenlos, ohne Konto, CORS
 erlaubt): erst `/api/get?track_name&artist_name`, sonst `/api/search`. Header
 `Lrclib-Client: WerHoertDennSowas/1.0` (ohne Header, falls der Browser ihn
-nicht durchlässt). `pickLyricLines` (logic.js) wählt zusammenhängende Zeilen
-ohne den Titel; gezeigt werden `settings.lyricsLines`, bis zu 4 weitere auf
-Knopfdruck. Kein Text oder Instrumental → normaler Zug. Titel erkannt =
+nicht durchlässt). `pickLyricLines` (logic.js) wählt eine zufällige Stelle mit
+`settings.lyricsLines` Zeilen ohne Titel und liefert alles ab dort bis zum
+Ende; der Titel wird in späteren Zeilen geschwärzt (`TITLE_MASK`). Weitere
+Zeilen per „+1“ / „+5“. Kein Text oder Instrumental → normaler Zug. Titel erkannt =
 `filterTitleChips`.
 Verzerrer: Liste `DISTORTERS` in logic.js. Höher/tiefer/Baby/Kaktus ändern
 die Tonhöhe vorab (`pitchShift`, Faktoren in `PITCH` in effects.js), der Rest

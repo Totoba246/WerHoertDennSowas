@@ -53,7 +53,7 @@ export const EVENT_CARDS = [
   },
   {
     id: "lyrics", name: "Lyrics", icon: "📜", lyrics: true,
-    text: "Ihr hört nichts, sondern lest ein paar Zeilen aus dem Songtext (ohne den Titel). Erkennt ihr den Song? In der Auflösung läuft er normal.",
+    text: "Ihr hört nichts, sondern lest ein paar Zeilen aus dem Songtext (der Titel ist geschwärzt). Weitere Zeilen gibt es auf Knopfdruck. Erkennt ihr den Song? In der Auflösung läuft er normal.",
   },
   {
     id: "karaoke", name: "Karaoke-Version", icon: "🎸", karaoke: true,
@@ -104,7 +104,7 @@ export const DEFAULT_SETTINGS = {
   turboRate: 1.6,         // Turbo: so viel schneller
   slowRate: 0.6,          // Zeitlupe: so viel langsamer
   distorters: { hoch: true, tief: true, baby: true, kaktus: true, alien: true, wackel: true },
-  lyricsLines: 4,         // Lyrics-Karte: so viele Zeilen werden gezeigt (+ bis zu 4 auf Knopfdruck)
+  lyricsLines: 4,         // Lyrics-Karte: so viele Zeilen werden zuerst gezeigt (Rest bis zum Ende auf Knopfdruck)
   singenLyrics: true,     // Singen: Songtext zum Mitlesen anzeigen
   singenMode: "beide",    // "ohne" (ohne Musik), "karaoke" (Karaoke über Kopfhörer) oder "beide" (zufällig)
 };
@@ -172,28 +172,39 @@ export function pickDistorter(settings, rng = Math.random) {
 const norm = (t) => (t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
   .replace(/\(.*?\)|\[.*?\]/g, " ").replace(/ - .*$/, " ").replace(/feat\..*$/, " ")
   .replace(/[^a-z0-9ß ]+/g, " ").replace(/\s+/g, " ").trim();
-// Wählt zusammenhängende Zeilen aus einem Songtext, in denen der Titel nicht vorkommt.
-// Gibt bis zu count + extra Zeilen zurück (die ersten count werden zuerst gezeigt) oder null.
-export function pickLyricLines(plain, title, count = 4, extra = 4, rng = Math.random) {
+// Wählt aus einem Songtext eine zufällige Stelle, ab der count Zeilen ohne
+// Titel folgen, und gibt alle Zeilen ab dort bis zum Ende zurück (die ersten
+// count werden zuerst gezeigt, der Rest auf Knopfdruck). Spätere Zeilen mit
+// dem Titel werden geschwärzt. Gibt null zurück, wenn es keine solche Stelle gibt.
+export const TITLE_MASK = "▁▁▁▁";
+export function pickLyricLines(plain, title, count = 4, rng = Math.random) {
   const core = norm(title);
   const lines = (plain || "").split(/\r?\n/).map((l) => l.trim())
     .filter((l) => l && !/^\[.*\]$/.test(l) && !/^\(.*\)$/.test(l));
   if (lines.length < count) return null;
   const hasTitle = (l) => core.length >= 3 && norm(l).includes(core);
-  const want = count + extra;
-  // Alle Startpunkte, ab denen count Zeilen ohne Titel folgen.
   const starts = [];
   for (let i = 0; i + count <= lines.length; i++) {
     if (!lines.slice(i, i + count).some(hasTitle)) starts.push(i);
   }
   if (!starts.length) return null;
-  const start = starts[Math.floor(rng() * starts.length)];
-  const out = [];
-  for (let i = start; i < lines.length && out.length < want; i++) {
-    if (hasTitle(lines[i])) break;
-    out.push(lines[i]);
+  // Lieber Stellen, nach denen noch etwas kommt (für „noch mehr Zeilen“).
+  const roomy = starts.filter((i) => lines.length - i >= count + 8);
+  const pool = roomy.length ? roomy : starts;
+  const start = pool[Math.floor(rng() * pool.length)];
+  return lines.slice(start).map((l) => (hasTitle(l) ? maskTitle(l, title, hasTitle) : l));
+}
+
+// Ersetzt den Titel in einer Zeile durch Striche (z. B. „Oh ▁▁▁▁, yeah“).
+function maskTitle(line, title, hasTitle) {
+  const words = norm(title).split(" ").filter(Boolean);
+  if (words.length) {
+    const esc = (w) => w.split("").map((ch) => ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[\\u0300-\\u036f]?");
+    const re = new RegExp(words.map(esc).join("[^\\p{L}\\p{N}]+"), "giu");
+    const masked = line.normalize("NFD").replace(re, TITLE_MASK).normalize("NFC");
+    if (!hasTitle(masked)) return masked;
   }
-  return out;
+  return `${TITLE_MASK} (Zeile mit dem Titel)`;
 }
 
 export function pickKaraoke(song, results) {
