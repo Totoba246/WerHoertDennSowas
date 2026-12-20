@@ -91,3 +91,9 @@ blockquote.lyrics { margin: 12px auto; max-width: 560px; padding: 12px 16px; bor
 .singtext .gap { height: .7em; }
 .people button.nobody { border: 2px dashed var(--line, #555); }
 .people button.nobody.sel { border-style: solid; border-color: var(--warn, #ffb347); }
+/* Jeder gegen jeden: Punktestand */
+.ffascore { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.ffaplayer { display: flex; align-items: baseline; gap: 6px; padding: 8px 12px; border-radius: 12px; background: var(--card); }
+.ffaplayer .num { font-size: 1.6rem; font-weight: 800; }
+.ffaplayer .adj { display: none; margin-left: 4px; }
+.ffaplayer:hover .adj { display: inline-flex; gap: 2px; }

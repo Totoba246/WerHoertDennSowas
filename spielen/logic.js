@@ -105,6 +105,7 @@ export const DEFAULT_SETTINGS = {
   slowRate: 0.6,          // Zeitlupe: so viel langsamer
   distorters: { hoch: true, tief: true, baby: true, kaktus: true, alien: true, wackel: true },
   lyricsLines: 4,         // Lyrics-Karte: so viele Zeilen werden zuerst gezeigt (Rest bis zum Ende auf Knopfdruck)
+  ffaFoolCards: 1,        // Jeder gegen jeden: Karten für den Besitzer pro getäuschter Person
   decoyPercent: 0,        // Bluff-Modus: so viel % der Songs kommen von der Standardliste (0 = aus)
   decoyFoundCards: 1,     // „Gehört niemandem“ richtig erkannt: Karten
   decoyFooledCards: 1,    // auf einen Fremdsong reingefallen: Karten fürs andere Team
@@ -351,6 +352,32 @@ export function evaluateGuess({ owners, guessIds, jokerOwners = [], isBluff = fa
   }
   if (geheimUnanimous && correct && geheimChips) { guessChips += geheimChips; lines.push(`Geheimabstimmung einstimmig: +${geheimChips} Chip${geheimChips !== 1 ? "s" : ""}`); }
   return { correct, cards, guessChips, otherCards, lines };
+}
+
+// ---- Spielmodus „Jeder gegen jeden“ ------------------------------------
+// Keine Teams: Songs kommen von allen, alle zeigen gleichzeitig auf eine Person.
+// Karten, die dort Sinn ergeben (ohne Chips und ohne Vorführen):
+export const FFA_EVENTS = ["einwort", "rueckwaerts", "schneller", "langsamer", "verzerrer", "karaoke", "lyrics"];
+export function ffaSettings(settings) {
+  const w = Object.fromEntries(Object.entries(settings.eventWeights || {}).map(([k, v]) => [k, FFA_EVENTS.includes(k) ? v : 0]));
+  return { ...settings, eventWeights: w };
+}
+// rightIds: wer richtig gezeigt hat. Gibt Karten pro Person zurück.
+export function evaluateFfa({ owners, jokerOwners = [], isDecoy = false, rightIds, playerIds, guiltyMultiplier = 2, foolCards = 1 }) {
+  const gains = {};
+  const lines = [];
+  const guessers = playerIds.filter((id) => !owners.includes(id));
+  const right = guessers.filter((id) => rightIds.includes(id));
+  const per = !isDecoy && jokerOwners.length ? guiltyMultiplier : 1;
+  for (const id of right) gains[id] = (gains[id] || 0) + per;
+  if (right.length) lines.push(`${right.length} von ${guessers.length} lagen richtig: je +${per} Karte${per !== 1 ? "n" : ""}${per > 1 ? " (Guilty Pleasure)" : ""}`);
+  else lines.push("Niemand lag richtig.");
+  const fooled = guessers.length - right.length;
+  if (!isDecoy && fooled && foolCards) {
+    for (const id of owners) gains[id] = (gains[id] || 0) + fooled * foolCards;
+    lines.push(`${fooled} Person${fooled !== 1 ? "en" : ""} getäuscht: +${fooled * foolCards} Karte${fooled * foolCards !== 1 ? "n" : ""} für ${owners.length > 1 ? "jeden Besitzer" : "den Besitzer"}`);
+  }
+  return { gains, lines, right, guessers };
 }
 
 export function shuffle(arr, rng = Math.random) {

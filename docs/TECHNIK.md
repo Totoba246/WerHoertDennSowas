@@ -136,6 +136,23 @@ Neue Ereigniskarte? In `EVENT_CARDS` (logic.js) eintragen und in
 `DEFAULT_SETTINGS.eventWeights` eine Wahrscheinlichkeit ergänzen. Braucht sie eigenes
 Verhalten, in `spielen.js` bei `viewGuess`/`viewTimed` ergänzen.
 
+## Spielmodi
+
+- **Bluff-Modus (Fremdsongs):** Konto mit Benutzername `standardliste`
+  (`DECOY_USERNAME`, normales Spielerkonto, wird überall herausgefiltert).
+  `loadPool` (spielen.js) trennt es vom Pool; im Testspiel wird es über
+  `admin_list_accounts` + `my_songs` geholt. `pickDecoy` (logic.js) nimmt nur
+  Songs, die keiner Person im Pool gehören. Raten „niemand“ = `NOBODY`,
+  Wertung in `evaluateGuess` (`isDecoy`, `decoyFoundCards`, `decoyFooledCards`).
+  Admin-Werkzeug `fillDecoy` (admin.js), Suchbegriffe in `admin/decoydata.js`,
+  Fortschritt in `localStorage` (`whds_decoy_query_index`).
+- **Jeder gegen jeden:** `state.mode = "ffa"`; jede Person ist ein „Team“
+  aus einer Person (Spielliste und Speichern bleiben gleich, `turnTeam = -1`).
+  Songs von allen (`allGameIds`), nur Karten aus `FFA_EVENTS`
+  (`ffaSettings`), Ansichten `viewFfaGuess`/`viewFfaReveal`, Wertung
+  `evaluateFfa` (richtig: +1 bzw. Guilty-Pleasure-Faktor, Besitzer:
+  `ffaFoolCards` pro getäuschter Person). Keine Chips.
+
 ## Spielregeln ändern
 
 Die Regeln für Mitspieler stehen in `regeln/index.html`. Nach einer Änderung

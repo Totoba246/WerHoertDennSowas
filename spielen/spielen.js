@@ -23,6 +23,7 @@ import {
 import {
   EVENT_CARDS, DISTORTERS, ANECDOTE_REWARDS, mergeSettings, drawEvent, eventTotal, pickDistorter, pickKaraoke, pickLyricLines,
   pickSong, strikeOption, evaluateGuess, pickDecoy, DECOY_USERNAME, NOBODY,
+  FFA_EVENTS, ffaSettings, evaluateFfa,
 } from "./logic.js";
 import { prepare as prepareFilter } from "./effects.js";
 import {
@@ -100,7 +101,8 @@ const unplayedCount = (p) => p.songs.filter((s) => !s.played).length;
 // =====================================================================
 const setup = {
   isTest: false,
-  assign: {},                 // spielerId → 0 / 1
+  mode: "teams",              // "teams" oder "ffa" (Jeder gegen jeden)
+  assign: {},                 // spielerId → 0 / 1 (bei ffa: 0 = dabei)
   teamNames: ["Team 1", "Team 2"],
   settings: mergeSettings(JSON.parse(localStorage.getItem(LS_SETTINGS) || "null")),
 };
@@ -124,6 +126,7 @@ async function renderSetup() {
   // --- Teams ---
   const teamBox = h("div", {});
   const drawTeams = () => {
+    if (setup.mode === "ffa") return drawFfaPlayers();
     const counts = [0, 1].map((t) => pool.filter((p) => setup.assign[p.id] === t).length);
     teamBox.replaceChildren(
       h("div", { class: "grid2" }, [0, 1].map((t) => h("div", {},
@@ -146,6 +149,17 @@ async function renderSetup() {
             ? "Keine Testspieler. Auf der Admin-Seite „Testspieler erzeugen“ klicken."
             : "Noch keine Spielerkonten. Leg sie auf der Admin-Seite an."),
     );
+  };
+  const drawFfaPlayers = () => {
+    const n = pool.filter((p) => setup.assign[p.id] === 0).length;
+    teamBox.replaceChildren(
+      h("p", { class: "hint" }, `Klick auf eine Person: dabei / nicht dabei. ${n} Personen dabei (mindestens 3). Zahl = ungespielte Songs.`),
+      h("div", {}, pool.map((p) => h("span", {
+        class: `assign-team ${setup.assign[p.id] === 0 ? "t0" : ""}`,
+        onclick: () => { if (setup.assign[p.id] === 0) delete setup.assign[p.id]; else setup.assign[p.id] = 0; drawTeams(); },
+      }, `${p.display_name} `, h("span", { class: `badge ${unplayedCount(p) >= 5 ? "ok" : ""}` }, unplayedCount(p)),
+        setup.assign[p.id] === 0 ? " · dabei" : ""))),
+      h("button", { class: "ghost small", onclick: () => { pool.forEach((p) => (setup.assign[p.id] = 0)); drawTeams(); } }, "Alle dabei"));
   };
   drawTeams();
 
@@ -214,6 +228,7 @@ async function renderSetup() {
         num("plotTwistChips", "Plot Twist durchschaut: Chips", 0, 5),
         select("anecdoteReward", "Anekdote erraten bringt", Object.entries(ANECDOTE_REWARDS).map(([k, r]) => [k, r.label])),
         num("decoyFoundCards", "Fremdsong enttarnt: Karten", 0, 5),
+        num("ffaFoolCards", "Jeder gegen jeden: Karten pro getäuschter Person", 0, 5),
         num("decoyFooledCards", "Auf Fremdsong reingefallen: Karten fürs andere Team", 0, 5),
       ),
       h("h3", {}, "🎛️ Filter"),
@@ -255,7 +270,14 @@ async function renderSetup() {
         h("button", { class: setup.isTest ? "" : "secondary", onclick: () => { setup.isTest = false; setup.assign = {}; renderSetup(); } }, "Echtes Spiel"),
         h("button", { class: setup.isTest ? "secondary" : "", onclick: () => { setup.isTest = true; setup.assign = {}; renderSetup(); } }, "Testspiel"),
         h("span", { class: "muted" }, setup.isTest ? "Nur Testkonten, ihre gespielten Songs lassen sich zurücksetzen." : "Mit den echten Listen. Gespielte Songs kommen nie wieder.")),
-      h("h3", {}, "Teams"), teamBox,
+      h("h3", {}, "Spielmodus"),
+      h("div", { class: "row" },
+        h("button", { class: setup.mode === "teams" ? "secondary" : "", onclick: () => { setup.mode = "teams"; setup.assign = {}; renderSetup(); } }, "👥 Zwei Teams"),
+        h("button", { class: setup.mode === "ffa" ? "secondary" : "", onclick: () => { setup.mode = "ffa"; setup.assign = {}; renderSetup(); } }, "🎯 Jeder gegen jeden"),
+        h("span", { class: "muted" }, setup.mode === "ffa"
+          ? "Songs kommen von allen. Alle zeigen gleichzeitig auf die Person, der der Song gehört. Wer richtig liegt, bekommt eine Karte, der Besitzer eine für jede Person, die er täuscht. Tipp: Ziel eher 20 bis 25 Karten, weil pro Song viele Karten verteilt werden. Pantomime, Summen, Singen, Intro und Geheimabstimmung gibt es hier nicht, Chips auch nicht."
+          : "Ein Team rät die Songs des anderen Teams.")),
+      h("h3", {}, setup.mode === "ffa" ? "Wer spielt mit?" : "Teams"), teamBox,
     ),
     h("details", { class: "card" }, h("summary", {}, h("b", {}, "Regeln für dieses Spiel")), rules),
     h("div", { class: "card" }, h("h2", {}, "Wiedergabe"), playerSetup()),
@@ -306,6 +328,7 @@ function playerSetup() {
 }
 
 async function createGame() {
+  if (setup.mode === "ffa") return createFfaGame();
   const teams = [0, 1].map((t) => ({
     name: setup.teamNames[t].trim() || `Team ${t + 1}`,
     playerIds: pool.filter((p) => setup.assign[p.id] === t).map((p) => p.id),
@@ -321,6 +344,23 @@ async function createGame() {
     history: [],
     current: null,
     winner: null,
+  };
+  const id = await rpc("game_create", { p_is_test: setup.isTest, p_settings: s, p_teams: teams, p_state: state });
+  game = { id, is_test: setup.isTest, settings: s, teams, state };
+  await enterGame();
+}
+
+// Jeder gegen jeden: jede Person ist ein „Team“ aus einer Person (so passen Spielliste und Speichern).
+async function createFfaGame() {
+  const players = pool.filter((p) => setup.assign[p.id] === 0);
+  if (players.length < 3) throw new Error("Für „Jeder gegen jeden“ braucht es mindestens 3 Personen.");
+  const s = setup.settings;
+  localStorage.setItem(LS_SETTINGS, JSON.stringify(s));
+  const teams = players.map((p) => ({ name: p.display_name, playerIds: [p.id] }));
+  const state = {
+    mode: "ffa",
+    teamsState: teams.map(() => ({ cards: 0, chips: 0 })),
+    turnTeam: -1, turnNo: 1, playedNow: [], history: [], current: null, winner: null,
   };
   const id = await rpc("game_create", { p_is_test: setup.isTest, p_settings: s, p_teams: teams, p_state: state });
   game = { id, is_test: setup.isTest, settings: s, teams, state };
@@ -372,6 +412,12 @@ function setPlayerVisible(show) {
 // =====================================================================
 const st = () => game.state;
 const cur = () => game.state.current;
+const isFfa = () => game?.state?.mode === "ffa";
+// Kartentext, im Modus „Jeder gegen jeden“ ggf. angepasst.
+const cardText = (card) => (isFfa() && card.id === "einwort"
+  ? "Alle sagen reihum ein Wort, warum der Song zu ihnen passt. Nur wem er gehört, meint es ehrlich, alle anderen bluffen."
+  : card.text);
+const allGameIds = () => game.teams.flatMap((t) => t.playerIds);
 const opponentIdx = () => 1 - st().turnTeam;
 const opponentIds = () => game.teams[opponentIdx()].playerIds;
 
@@ -393,12 +439,25 @@ function renderGame() {
     || (phase === "timed" && (c.event === "summen" || (c.event === "singen" && c.karaoke))));
   syncPlayer().catch((e) => toast("Player: " + e.message, "error"));
   if (phase !== "guess") stopFilter();
-  const views = { idle: viewIdle, event: viewEvent, timed: viewTimed, guess: viewGuess, reveal: viewReveal, winner: viewWinner };
+  const views = isFfa()
+    ? { idle: viewIdle, event: viewEvent, timed: viewFfaGuess, guess: viewFfaGuess, reveal: viewFfaReveal, winner: viewWinner }
+    : { idle: viewIdle, event: viewEvent, timed: viewTimed, guess: viewGuess, reveal: viewReveal, winner: viewWinner };
   app.replaceChildren(h("div", { class: "card phase" }, views[phase]()));
 }
 
 function renderScore() {
   const s = game.settings;
+  if (isFfa()) {
+    const order = game.teams.map((t, i) => i).sort((a, b) => st().teamsState[b].cards - st().teamsState[a].cards);
+    scoreEl.replaceChildren(h("div", { class: "ffascore" }, order.map((i) => {
+      const ts = st().teamsState[i];
+      const adj = (d) => () => { ts.cards = Math.max(0, ts.cards + d); checkWinner(); save(); renderGame(); };
+      return h("div", { class: "ffaplayer" },
+        h("b", {}, game.teams[i].name), h("span", { class: "num" }, ts.cards), h("span", { class: "muted" }, `/ ${s.targetCards}`),
+        h("span", { class: "adj" }, h("button", { class: "small ghost", onclick: adj(-1) }, "−"), h("button", { class: "small ghost", onclick: adj(1) }, "+")));
+    })));
+    return;
+  }
   scoreEl.replaceChildren(h("div", { class: "scoreboard" }, game.teams.map((t, i) => {
     const ts = st().teamsState[i];
     const adj = (key, d) => () => { ts[key] = Math.max(0, ts[key] + d); checkWinner(); save(); renderGame(); };
@@ -442,8 +501,10 @@ function checkWinner() {
 function viewIdle() {
   const team = game.teams[st().turnTeam];
   return h("div", {},
-    h("h2", { style: `color:${TEAM_COLORS[st().turnTeam]}` }, `${team.name} ist dran`),
-    h("p", { class: "muted" }, `Ihr ratet einen Song von ${game.teams[opponentIdx()].name}: ${opponentIds().map(nameOf).join(", ")}`),
+    isFfa() ? h("h2", {}, `🎯 Song ${st().turnNo}`) : h("h2", { style: `color:${TEAM_COLORS[st().turnTeam]}` }, `${team.name} ist dran`),
+    isFfa()
+      ? h("p", { class: "muted" }, "Der Song kann von allen kommen, auch von dir. Gehört er dir: Pokerface!")
+      : h("p", { class: "muted" }, `Ihr ratet einen Song von ${game.teams[opponentIdx()].name}: ${opponentIds().map(nameOf).join(", ")}`),
     h("button", { class: "primary big", onclick: () => act(drawTurn) }, "🎲 Song ziehen"),
     h("div", { style: "margin-top:24px" },
       h("button", { class: "ghost small", onclick: () => { stopPlayback(); renderSetup(); } }, "Zur Übersicht (Spiel bleibt gespeichert)"), " ",
@@ -457,12 +518,12 @@ function viewIdle() {
 async function drawTurn() {
   const playedNow = new Set(st().playedNow);
   const wantDecoy = game.settings.decoyPercent > 0 && Math.random() * 100 < game.settings.decoyPercent;
-  const song = (wantDecoy && pickDecoy(decoySongs, pool, playedNow)) || pickSong(pool, opponentIds(), playedNow);
+  const song = (wantDecoy && pickDecoy(decoySongs, pool, playedNow)) || pickSong(pool, isFfa() ? allGameIds() : opponentIds(), playedNow);
   if (!song) {
-    toast(`${game.teams[opponentIdx()].name} hat keine ungespielten Songs mehr.`, "error");
+    toast(isFfa() ? "Es gibt keine ungespielten Songs mehr." : `${game.teams[opponentIdx()].name} hat keine ungespielten Songs mehr.`, "error");
     return;
   }
-  const event = drawEvent(game.settings);
+  const event = drawEvent(isFfa() ? ffaSettings(game.settings) : game.settings);
   st().current = {
     phase: event ? "event" : "guess",
     event, song,
@@ -575,7 +636,7 @@ function viewEvent() {
   return h("div", { class: "eventcard" },
     h("div", { class: "icon-big" }, card.icon),
     h("h2", {}, `Ereigniskarte: ${card.name}`),
-    h("p", {}, card.text),
+    h("p", {}, cardText(card)),
     card.timed ? h("p", { class: "muted" }, `Ihr habt ${secondsFor(card.id)} Sekunden.`) : null,
     card.id === "singen" ? h("p", {}, cur().karaoke
       ? "🎧 Diesmal mit Karaoke-Version: Kopfhörer bereitlegen, nur die singende Person hört die Musik."
@@ -1002,9 +1063,98 @@ function anecdoteBox(c) {
 
 function nextTurn() {
   st().current = null;
-  st().turnTeam = 1 - st().turnTeam;
+  if (!isFfa()) st().turnTeam = 1 - st().turnTeam;
   st().turnNo += 1;
   save();
+  renderGame();
+}
+
+// ---- Jeder gegen jeden: zeigen, auflösen, Punkte ---------------------
+function viewFfaGuess() {
+  const c = cur();
+  const card = cardOf(c);
+  return h("div", {},
+    card && !card.filter && !card.lyrics ? h("p", {}, h("span", { class: "badge" }, `${card.icon} ${card.name}`), " ", cardText(card)) : null,
+    filterActive(c) ? filterBox(c) : c.lyrics ? lyricsBox(c) : h("p", { class: "muted" }, "Oben ▶ drücken zum Abspielen."),
+    c.song.anecdotes?.length ? h("p", {}, h("span", { class: "badge anecdote" }, "📖 Anekdote"), " Zu diesem Song gibt es eine Anekdote. Sie wird nach der Auflösung vorgelesen.") : null,
+    h("div", { class: "box", style: "text-align:center" },
+      h("h2", { style: "margin-top:0" }, "Wem gehört der Song?"),
+      h("p", {}, "Überlegt kurz, dann zählt laut bis drei und ", h("b", {}, "alle zeigen gleichzeitig"), " auf die Person, der der Song gehört",
+        game.settings.decoyPercent > 0 ? " (oder auf die Decke für 🎭 „gehört niemandem“)" : "", "."),
+      h("p", { class: "hint" }, "Wem der Song gehört, zeigt zum Bluffen auch auf jemanden und verrät nichts. Merkt euch, wer auf wen gezeigt hat."),
+      h("button", { class: "primary big", onclick: () => act(ffaReveal) }, "🔍 Auflösen")),
+  );
+}
+
+async function ffaReveal() {
+  const c = cur();
+  stopFilter();
+  c.phase = "reveal"; c.right = []; c.scored = false;
+  st().playedNow.push(c.song.spotify_id);
+  await rpc("game_mark_played", { p_game_id: game.id, p_spotify_id: c.song.spotify_id, p_is_test: game.is_test });
+  for (const p of pool) for (const s of p.songs) if (s.spotify_id === c.song.spotify_id) s.played = true;
+  for (const s of decoySongs) if (s.spotify_id === c.song.spotify_id) s.played = true;
+  await save();
+  renderGame();
+}
+
+function viewFfaReveal() {
+  const c = cur();
+  const song = c.song;
+  const ids = allGameIds();
+  const guessers = ids.filter((id) => !song.owners.includes(id));
+  return h("div", {},
+    h("div", { class: "reveal" },
+      song.cover_url ? h("img", { src: song.cover_url, alt: "" }) : null,
+      h("div", { style: "text-align:left" },
+        h("h2", { style: "margin:0" }, song.title),
+        h("div", { class: "muted" }, song.artist),
+        song.year ? h("div", { class: "muted" }, `📅 ${song.year}`) : null,
+        song.decoy
+          ? h("p", {}, "Gehört: ", h("b", {}, "niemandem"), h("br"), h("span", { class: "badge bluff" }, "🎭 Fremdsong von der Standardliste"))
+          : h("p", {}, "Gehört: ", h("b", {}, song.owners.map(nameOf).join(" + "))),
+        song.jokerOwners.length ? h("span", { class: "badge joker" }, `😳 Guilty Pleasure von ${song.jokerOwners.map(nameOf).join(", ")}`) : null,
+        song.bluffOwners.length ? h("span", { class: "badge bluff" }, `🔀 Plot Twist von ${song.bluffOwners.map(nameOf).join(", ")}`) : null)),
+    !c.scored
+      ? h("div", { class: "box", style: "text-align:center" },
+          h("b", {}, song.decoy ? "Wer hat auf „niemand“ gezeigt?" : `Wer hat auf ${song.owners.map(nameOf).join(" oder ")} gezeigt?`),
+          h("div", { class: "people" }, guessers.map((id) => h("button", {
+            class: c.right.includes(id) ? "sel" : "",
+            onclick: () => { c.right = c.right.includes(id) ? c.right.filter((x) => x !== id) : [...c.right, id]; renderGame(); },
+          }, nameOf(id)))),
+          h("button", { class: "primary big", onclick: () => act(ffaScore) }, `Karten verteilen (${c.right.length} richtig)`))
+      : h("div", {},
+          h("ul", { class: "lines" }, c.lines.map((l) => h("li", {}, l))),
+          c.lyrics ? h("p", { class: "hint" }, `Gelesen habt ihr ${c.lyricsShown} Zeile${c.lyricsShown > 1 ? "n" : ""} Songtext.`) : null,
+          filterActive(c) ? h("p", { class: "hint" }, `Filter: ${cardOf(c).icon} ${cardOf(c).name}. Jetzt läuft der Song normal.`) : null,
+          song.anecdotes?.length ? h("div", { class: "box anecdotebox" }, h("b", {}, "📖 Anekdote"),
+            song.anecdotes.map((a) => h("blockquote", { class: "anecdote" }, a.text, h("div", { class: "hint" }, `– ${nameOf(a.owner)}`)))) : null,
+          st().winner != null ? h("div", { class: "winner" }, `🏆 ${game.teams[st().winner].name} gewinnt!`) : null,
+          h("button", { class: "primary big", onclick: () => act(async () => {
+            stopPlayback();
+            if (st().winner != null) { st().current = null; await save(); renderGame(); }
+            else nextTurn();
+          }) }, st().winner != null ? "Weiter" : "Nächster Song ➜")),
+  );
+}
+
+async function ffaScore() {
+  const c = cur();
+  const ids = allGameIds();
+  const res = evaluateFfa({
+    owners: c.song.owners, jokerOwners: c.song.jokerOwners, isDecoy: !!c.song.decoy, rightIds: c.right, playerIds: ids,
+    guiltyMultiplier: game.settings.guiltyMultiplier, foolCards: game.settings.ffaFoolCards,
+  });
+  const lines = [...res.lines];
+  for (const [id, n] of Object.entries(res.gains)) {
+    const i = game.teams.findIndex((t) => t.playerIds.includes(id));
+    if (i >= 0) st().teamsState[i].cards += n;
+    lines.push(`${nameOf(id)}: +${n} Karte${n !== 1 ? "n" : ""}`);
+  }
+  c.lines = lines; c.scored = true;
+  logHistory(`„${c.song.title}“${c.song.year ? ` [${c.song.year}]` : ""} (${c.song.decoy ? "Standardliste" : c.song.owners.map(nameOf).join(" + ")}): richtig ${res.right.map(nameOf).join(", ") || "niemand"}`);
+  checkWinner();
+  await save();
   renderGame();
 }
 
@@ -1013,7 +1163,7 @@ function viewWinner() {
   const w = st().winner;
   return h("div", {},
     h("div", { class: "winner" }, `🏆 ${game.teams[w].name} gewinnt!`),
-    h("p", {}, game.teams.map((t, i) => `${t.name}: ${st().teamsState[i].cards} Karten, ${st().teamsState[i].chips} Chips`).join(" · ")),
+    h("p", {}, game.teams.map((t, i) => `${t.name}: ${st().teamsState[i].cards} Karten${isFfa() ? "" : `, ${st().teamsState[i].chips} Chips`}`).join(" · ")),
     h("div", { class: "row", style: "justify-content:center" },
       h("button", { class: "primary", onclick: () => act(async () => {
         game.state.finished = true; await save(); renderSetup();

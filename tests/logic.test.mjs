@@ -1,7 +1,7 @@
 // Tests für die Spielregeln. Ausführen mit:  node tests/logic.test.mjs
 import assert from "node:assert/strict";
 import {
-  evaluateGuess, pickSong, describeSong, strikeOption, drawEvent, mergeSettings, maxPlotTwists, eventTotal, EVENT_CARDS, pickKaraoke, pickDistorter, pickLyricLines, TITLE_MASK, pickDecoy, NOBODY,
+  evaluateGuess, pickSong, describeSong, strikeOption, drawEvent, mergeSettings, maxPlotTwists, eventTotal, EVENT_CARDS, pickKaraoke, pickDistorter, pickLyricLines, TITLE_MASK, pickDecoy, NOBODY, evaluateFfa, ffaSettings,
 } from "../spielen/logic.js";
 
 let n = 0;
@@ -181,6 +181,20 @@ test("Bluff-Modus: Fremdsongs", () => {
   r = evaluateGuess({ owners: ["anna"], guessIds: [NOBODY] });
   assert.equal(r.correct, false); assert.equal(r.cards, 0); assert.equal(r.otherCards, 0);
   assert.equal(mergeSettings({}).decoyPercent, 0);
+});
+
+test("Jeder gegen jeden: Wertung", () => {
+  const ids = ["a", "b", "c", "d", "e"];
+  let r = evaluateFfa({ owners: ["a"], rightIds: ["b", "c", "a"], playerIds: ids });
+  assert.deepEqual(r.gains, { b: 1, c: 1, a: 2 });
+  r = evaluateFfa({ owners: ["a"], jokerOwners: ["a"], rightIds: ["b"], playerIds: ids, guiltyMultiplier: 3, foolCards: 2 });
+  assert.deepEqual(r.gains, { b: 3, a: 6 });
+  r = evaluateFfa({ owners: ["a", "b"], rightIds: [], playerIds: ids });
+  assert.deepEqual(r.gains, { a: 3, b: 3 });
+  r = evaluateFfa({ owners: [], isDecoy: true, rightIds: ["e"], playerIds: ids });
+  assert.deepEqual(r.gains, { e: 1 });
+  const fs = ffaSettings({ eventWeights: { pantomime: 5, lyrics: 3, singen: 4 } });
+  assert.deepEqual(fs.eventWeights, { pantomime: 0, lyrics: 3, singen: 0 });
 });
 
 console.log(`\nAlle ${n} Regel-Tests OK`);
