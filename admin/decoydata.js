@@ -1,8 +1,10 @@
-// Suchbegriffe für die Standardliste (Bluff-Modus „Fremdsongs“).
-// Bunt gemischt: bekannt und unbekannt, alle möglichen Genres.
+// Suchbegriffe für die Standardliste (Spielmodus Bluff, „Fremdsongs“).
+// Zwei Sorten, gemischt: bekannte Hits (gezielte Suche, erster Treffer) und
+// zufällige unbekannte Songs (Suche nach Genre + Jahr, zufällige Treffer),
+// damit man an einem unbekannten Song nicht erkennt, ob er von der Liste ist.
 // Die Admin-Seite sucht sie langsam einzeln bei Spotify (Kontingent schonen)
 // und kopiert zusätzlich die Songs der Testkonten.
-export const DECOY_QUERIES = [
+const DECOY_HITS = [
   // Schlager / Volksmusik / Party
   "Verdammt ich lieb dich Matthias Reim", "Ein Stern DJ Ötzi Nik P.", "Griechischer Wein Udo Jürgens", "Aber bitte mit Sahne Udo Jürgens",
   "Wahnsinn Wolfgang Petry", "Biene Maja Karel Gott", "Marmor Stein und Eisen bricht Drafi Deutscher", "Fiesta Mexicana Rex Gildo",
@@ -77,3 +79,34 @@ export const DECOY_QUERIES = [
   "Die Schlümpfe Vater Abraham", "Schnappi das kleine Krokodil", "Crazy Frog Axel F", "Chicken Song J.Geils", "Der Ententanz",
   "Ding Dong Song Günther", "Barbie Girl Aqua remix", "Who Let the Dogs Out Baha Men", "The Fox Ylvis", "Nyan Cat",
 ];
+
+// Genres für die Zufallssuche (Spotify-Suchfilter genre:"…" year:…).
+const GENRES = [
+  "indie folk", "dream pop", "shoegaze", "bossa nova", "afrobeat", "synthwave", "city pop", "krautrock",
+  "neue deutsche welle", "deutschrock", "schlager", "liedermacher", "german indie", "german hip hop", "german pop",
+  "turkish pop", "j-pop", "k-indie", "chanson", "fado", "flamenco", "cumbia", "reggaeton", "dancehall",
+  "highlife", "bluegrass", "americana", "country", "emo", "post-punk", "math rock", "post-rock",
+  "black metal", "power metal", "folk metal", "ska punk", "grunge", "trip hop", "deep house", "minimal techno",
+  "drum and bass", "dubstep", "hardstyle", "eurodance", "italo disco", "disco", "funk", "neo soul",
+  "gospel", "blues rock", "swing", "bebop", "smooth jazz", "acid jazz", "classical", "opera",
+  "soundtrack", "video game music", "a cappella", "polka", "irish folk", "celtic", "mariachi", "tango",
+  "bollywood", "mandopop", "afropop", "chillwave", "hyperpop", "bedroom pop", "art pop", "chamber pop",
+  "garage rock", "surf rock", "rockabilly", "psychedelic rock", "progressive rock", "glam rock", "new wave",
+  "soft rock", "christmas", "singer-songwriter", "pop punk", "metalcore", "hip hop", "r&b", "electropop", "indie pop",
+];
+
+// Feste „zufällige“ Reihenfolge (gleich bei jedem Laden, damit der Fortschritt passt).
+function seeded(seed) { return () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648); }
+const rnd = seeded(20261220);
+const RANDOM_QUERIES = Array.from({ length: 150 }, (_, i) => {
+  const g = GENRES[i % GENRES.length];
+  const year = 1975 + Math.floor(rnd() * 51);
+  return { q: `genre:"${g}" year:${year}`, random: true };
+});
+
+// Mischung: immer zwei Zufallssuchen, dann ein bekannter Hit.
+export const DECOY_QUERIES = [];
+for (let r = 0, k = 0; r < RANDOM_QUERIES.length || k < DECOY_HITS.length;) {
+  for (let n = 0; n < 2 && r < RANDOM_QUERIES.length; n++) DECOY_QUERIES.push(RANDOM_QUERIES[r++]);
+  if (k < DECOY_HITS.length) DECOY_QUERIES.push({ q: DECOY_HITS[k++], random: false });
+}

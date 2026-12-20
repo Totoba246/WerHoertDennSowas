@@ -200,7 +200,7 @@ function viewAccounts() {
 // Ein eigenes Konto „standardliste“, das nicht mitspielt. Seine Songs kommen
 // im Bluff-Modus als Fremdsongs dran. Angezeigt werden nur Zahlen.
 let decoyLogText = "";
-const DECOY_PROGRESS = "whds_decoy_query_index";
+const DECOY_PROGRESS = "whds_decoy_query_index_v2";
 const DECOY_BATCH = 60;      // höchstens so viele Spotify-Suchen pro Klick
 function decoyCard() {
   const acc = decoyAccount();
@@ -208,13 +208,13 @@ function decoyCard() {
   const next = Number(localStorage.getItem(DECOY_PROGRESS) || 0);
   return h("div", { class: "card" },
     h("h2", {}, "🎭 Standardliste (Bluff-Modus)"),
-    h("p", { class: "hint" }, "Songs, die niemandem gehören. Im Bluff-Modus kommen sie ab und zu dran, und das ratende Team muss erkennen, dass der Song niemandem gehört. Die Liste spielt nicht mit und taucht nirgends als Person auf. Es werden nur Zahlen angezeigt, damit du die Songs nicht kennst."),
+    h("p", { class: "hint" }, "Songs, die niemandem gehören: bekannte Hits und zufällige unbekannte Songs aus allen Genres. Im Spielmodus Bluff kommen sie ab und zu dran, und das ratende Team muss erkennen, dass der Song niemandem gehört. Die Liste spielt nicht mit und taucht nirgends als Person auf. Es werden nur Zahlen angezeigt, damit du die Songs nicht kennst."),
     h("p", {}, acc ? `Die Standardliste hat ${acc.song_count} Songs.` : "Noch keine Standardliste angelegt."),
     h("div", { class: "row" },
       h("button", { class: "secondary", onclick: (e) => act(() => fillDecoy(e.target, log, false)) },
         acc ? "Songs der Testkonten dazukopieren" : "Standardliste anlegen (mit den Songs der Testkonten)"),
       acc && next < DECOY_QUERIES.length ? h("button", { onclick: (e) => act(() => fillDecoy(e.target, log, true)) },
-        `Weitere bis zu ${Math.min(DECOY_BATCH, DECOY_QUERIES.length - next)} Songs bei Spotify suchen (${next}/${DECOY_QUERIES.length} erledigt)`) : null),
+        `Weitere Songs bei Spotify suchen (${Math.min(DECOY_BATCH, DECOY_QUERIES.length - next)} Suchen, ${next}/${DECOY_QUERIES.length} erledigt)`) : null),
     h("p", { class: "hint" }, "Das Kopieren braucht keine Spotify-Suche. Die zusätzlichen Songs werden langsam gesucht (ca. 2 Sekunden pro Song), damit Spotify nicht sperrt. Am besten an verschiedenen Tagen je einmal drücken."),
     log);
 }
@@ -249,8 +249,13 @@ async function fillDecoy(btn, log, withSearch) {
       for (; i < end; i++) {
         log.textContent = `Suche ${i + 1}/${DECOY_QUERIES.length} … (${added} neu)`;
         try {
-          const r = await searchSpotify(DECOY_QUERIES[i]);
-          if (r[0]) await add(r[0]);
+          const { q, random } = DECOY_QUERIES[i];
+          const r = await searchSpotify(q);
+          if (random) {
+            // Zufällige unbekannte Songs: zwei beliebige aus den Treffern.
+            const picks = [...r].sort(() => Math.random() - 0.5).slice(0, 2);
+            for (const t of picks) await add(t);
+          } else if (r[0]) await add(r[0]);
         } catch (e) {
           if (e.rateLimited) { stopped = true; break; }
           console.warn("[standardliste]", e);

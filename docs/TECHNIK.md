@@ -148,7 +148,8 @@ Verhalten, in `spielen.js` bei `viewGuess`/`viewTimed` ergänzen.
   `admin_list_accounts` + `my_songs` geholt. `pickDecoy` (logic.js) nimmt nur
   Songs, die keiner Person im Pool gehören. Raten „niemand“ = `NOBODY`,
   Wertung in `evaluateGuess` (`isDecoy`, `decoyFoundCards`, `decoyFooledCards`).
-  Admin-Werkzeug `fillDecoy` (admin.js), Suchbegriffe in `admin/decoydata.js`,
+  Admin-Werkzeug `fillDecoy` (admin.js), Suchbegriffe in `admin/decoydata.js`
+  (bekannte Hits + Zufallssuchen `genre:"…" year:…`, davon je 2 zufällige Treffer),
   Fortschritt in `localStorage` (`whds_decoy_query_index`).
 - **Jeder gegen jeden:** `state.mode = "ffa"`; jede Person ist ein „Team“
   aus einer Person (Spielliste und Speichern bleiben gleich, `turnTeam = -1`).
