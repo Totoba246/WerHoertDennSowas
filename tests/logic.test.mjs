@@ -1,7 +1,7 @@
 // Tests für die Spielregeln. Ausführen mit:  node tests/logic.test.mjs
 import assert from "node:assert/strict";
 import {
-  evaluateGuess, pickSong, describeSong, strikeOption, drawEvent, mergeSettings, maxPlotTwists, eventTotal, EVENT_CARDS, pickKaraoke, pickDistorter, pickLyricLines, TITLE_MASK,
+  evaluateGuess, pickSong, describeSong, strikeOption, drawEvent, mergeSettings, maxPlotTwists, eventTotal, EVENT_CARDS, pickKaraoke, pickDistorter, pickLyricLines, TITLE_MASK, pickDecoy, NOBODY,
 } from "../spielen/logic.js";
 
 let n = 0;
@@ -165,6 +165,22 @@ test("Lyrics: Start ohne Titel, danach alles bis zum Ende, Titel geschwärzt", (
   assert.equal(pickLyricLines("Mein Lied\nMein Lied", "Mein Lied", 1), null);
   assert.equal(pickLyricLines("", "X"), null);
   assert.deepEqual(pickLyricLines("Café del Mar hier\nNix\nNix2", "Cafe del Mar", 1, () => 0), ["Nix", "Nix2"]);
+});
+
+test("Bluff-Modus: Fremdsongs", () => {
+  const decoys = [song("A1"), song("X1"), song("X2", { played: true })];
+  for (let k = 0; k < 20; k++) {
+    const d = pickDecoy(decoys, pool, new Set());
+    assert.equal(d.spotify_id, "X1"); assert.equal(d.decoy, true); assert.deepEqual(d.owners, []);
+  }
+  assert.equal(pickDecoy(decoys, pool, new Set(["X1"])), null);
+  let r = evaluateGuess({ owners: [], guessIds: [NOBODY], isDecoy: true, bet: 2 });
+  assert.equal(r.correct, true); assert.equal(r.cards, 1); assert.equal(r.guessChips, 2); assert.equal(r.otherCards, 0);
+  r = evaluateGuess({ owners: [], guessIds: ["anna"], isDecoy: true, bet: 1, decoyFooledCards: 2 });
+  assert.equal(r.correct, false); assert.equal(r.cards, 0); assert.equal(r.otherCards, 2); assert.equal(r.guessChips, -1);
+  r = evaluateGuess({ owners: ["anna"], guessIds: [NOBODY] });
+  assert.equal(r.correct, false); assert.equal(r.cards, 0); assert.equal(r.otherCards, 0);
+  assert.equal(mergeSettings({}).decoyPercent, 0);
 });
 
 console.log(`\nAlle ${n} Regel-Tests OK`);

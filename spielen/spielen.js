@@ -22,7 +22,7 @@ import {
 } from "../assets/api.js";
 import {
   EVENT_CARDS, DISTORTERS, ANECDOTE_REWARDS, mergeSettings, drawEvent, eventTotal, pickDistorter, pickKaraoke, pickLyricLines,
-  pickSong, strikeOption, evaluateGuess,
+  pickSong, strikeOption, evaluateGuess, pickDecoy, DECOY_USERNAME, NOBODY,
 } from "./logic.js";
 import { prepare as prepareFilter } from "./effects.js";
 import {
@@ -37,6 +37,7 @@ const LS_SETTINGS = "whds.lastSettings";
 const LS_PLAYER = "whds.playerMode";
 
 let pool = [];        // Spieler mit Songs (aus game_pool)
+let decoySongs = [];  // Standardliste für den Bluff-Modus
 let game = null;      // { id, is_test, settings, teams, state }
 let player = null;    // EmbedPlayer oder SdkPlayer
 let timerHandle = null;
@@ -76,7 +77,22 @@ async function act(fn) {
   }
 }
 
-const nameOf = (id) => pool.find((p) => p.id === id)?.display_name ?? "?";
+const nameOf = (id) => (id === NOBODY ? "niemand" : pool.find((p) => p.id === id)?.display_name ?? "?");
+
+// Spieler laden; die Standardliste (Bluff-Modus) spielt nicht mit, sondern liefert nur Fremdsongs.
+async function loadPool(isTest) {
+  const all = await rpc("game_pool", { p_is_test: isTest });
+  const decoy = all.find((p) => p.username === DECOY_USERNAME);
+  pool = all.filter((p) => p.username !== DECOY_USERNAME);
+  decoySongs = decoy?.songs || [];
+  if (!decoy) {
+    // Im Testspiel liefert game_pool nur Testkonten: Standardliste extra holen.
+    try {
+      const acc = (await rpc("admin_list_accounts")).find((a) => a.username === DECOY_USERNAME);
+      if (acc) decoySongs = await rpc("my_songs", { p_account_id: acc.id });
+    } catch (e) { console.warn("[standardliste]", e); }
+  }
+}
 const unplayedCount = (p) => p.songs.filter((s) => !s.played).length;
 
 // =====================================================================
@@ -99,7 +115,7 @@ async function renderSetup() {
   app.replaceChildren(h("p", { class: "muted" }, "Lade …"));
   let games = [];
   try {
-    [pool, games] = await Promise.all([rpc("game_pool", { p_is_test: setup.isTest }), rpc("game_list")]);
+    [, games] = await Promise.all([loadPool(setup.isTest), rpc("game_list")]);
   } catch (e) { toast(e.message, "error"); if (e.isAuth) start(); return; }
 
   const running = games.filter((g) => g.status === "running");
@@ -161,6 +177,12 @@ async function renderSetup() {
         h("input", { type: "checkbox", checked: s.singenLyrics, "data-setting": "singenLyrics", onchange: (e) => (s.singenLyrics = e.target.checked) }),
         " 📜 Songtext zum Mitlesen anzeigen (Bildschirm zur singenden Person drehen)"),
     ),
+    h("h3", {}, "🎭 Bluff-Modus: Fremdsongs"),
+    h("div", { class: "grid2" },
+      num("decoyPercent", "So viel % der Songs kommen von der Standardliste (0 = aus)", 0, 60),
+      h("p", { class: "hint", style: "align-self:end" }, decoySongs.length
+        ? `Die Standardliste hat ${decoySongs.length} Songs. Beim Raten gibt es dann den Knopf „🎭 Gehört niemandem“.`
+        : "Noch keine Standardliste: im Admin unter Konten anlegen.")),
     h("details", { class: "advanced" },
       h("summary", {}, h("b", {}, "Alle weiteren Einstellungen")),
       h("h3", {}, "⏱ Zeiten (Sekunden)"),
@@ -191,6 +213,8 @@ async function renderSetup() {
         num("plotTwistCards", "Plot Twist reingefallen: Karten fürs Besitzer-Team", 0, 5),
         num("plotTwistChips", "Plot Twist durchschaut: Chips", 0, 5),
         select("anecdoteReward", "Anekdote erraten bringt", Object.entries(ANECDOTE_REWARDS).map(([k, r]) => [k, r.label])),
+        num("decoyFoundCards", "Fremdsong enttarnt: Karten", 0, 5),
+        num("decoyFooledCards", "Auf Fremdsong reingefallen: Karten fürs andere Team", 0, 5),
       ),
       h("h3", {}, "🎛️ Filter"),
       h("div", { class: "grid3" },
@@ -305,7 +329,7 @@ async function createGame() {
 
 async function resumeGame(id) {
   const g = await rpc("game_get", { p_game_id: id });
-  pool = await rpc("game_pool", { p_is_test: g.is_test });
+  await loadPool(g.is_test);
   game = { id: g.id, is_test: g.is_test, settings: mergeSettings(g.settings), teams: g.teams, state: g.state };
   await enterGame();
 }
@@ -431,7 +455,9 @@ function viewIdle() {
 }
 
 async function drawTurn() {
-  const song = pickSong(pool, opponentIds(), new Set(st().playedNow));
+  const playedNow = new Set(st().playedNow);
+  const wantDecoy = game.settings.decoyPercent > 0 && Math.random() * 100 < game.settings.decoyPercent;
+  const song = (wantDecoy && pickDecoy(decoySongs, pool, playedNow)) || pickSong(pool, opponentIds(), playedNow);
   if (!song) {
     toast(`${game.teams[opponentIdx()].name} hat keine ungespielten Songs mehr.`, "error");
     return;
@@ -801,14 +827,19 @@ function viewGuess() {
       class: `${c.guess.includes(id) ? "sel" : ""} ${struck ? "struck" : ""}`,
       disabled: struck,
       onclick: () => {
+        c.guess = c.guess.filter((x) => x !== NOBODY);
         if (c.multi) c.guess = c.guess.includes(id) ? c.guess.filter((x) => x !== id) : [...c.guess, id];
         else c.guess = c.guess.includes(id) ? [] : [id];
         renderGame();
       },
     }, nameOf(id));
-  }));
+  }), game.settings.decoyPercent > 0 ? h("button", {
+    class: `nobody ${c.guess.includes(NOBODY) ? "sel" : ""}`,
+    onclick: () => { c.multi = false; c.guess = c.guess.includes(NOBODY) ? [] : [NOBODY]; renderGame(); },
+  }, "🎭 Gehört niemandem") : null);
   const multiToggle = h("div", { class: `multitoggle ${c.multi ? "on" : ""}`, onclick: () => {
     c.multi = !c.multi;
+    c.guess = c.guess.filter((x) => x !== NOBODY);
     if (!c.multi) c.guess = c.guess.slice(0, 1);
     renderGame();
   } },
@@ -876,7 +907,8 @@ async function submitGuess() {
   const c = cur();
   const gi = st().turnTeam, oi = opponentIdx();
   const res = evaluateGuess({
-    owners: c.song.owners, guessIds: c.guess,
+    owners: c.song.owners, guessIds: c.guess, isDecoy: !!c.song.decoy,
+    decoyFoundCards: game.settings.decoyFoundCards, decoyFooledCards: game.settings.decoyFooledCards,
     jokerOwners: c.song.jokerOwners, isBluff: c.song.bluffOwners.length > 0,
     bet: c.noChips ? 0 : c.bet, geheimUnanimous: c.event === "geheim" && c.geheim,
     guiltyMultiplier: game.settings.guiltyMultiplier, plotTwistCards: game.settings.plotTwistCards,
@@ -889,12 +921,13 @@ async function submitGuess() {
   c.result = res;
   c.phase = "reveal";
   st().playedNow.push(c.song.spotify_id);
-  logHistory(`${game.teams[gi].name} tippt ${c.guess.map(nameOf).join(" + ")} für „${c.song.title}“${c.song.year ? ` [${c.song.year}]` : ""} (${c.song.owners.map(nameOf).join(" + ")}): ${res.correct ? "richtig" : "falsch"}, +${res.cards} Karte(n)${res.otherCards ? `; Plot Twist: +${res.otherCards} Karte für ${game.teams[oi].name}` : ""}`);
+  logHistory(`${game.teams[gi].name} tippt ${c.guess.map(nameOf).join(" + ")} für „${c.song.title}“${c.song.year ? ` [${c.song.year}]` : ""} (${c.song.decoy ? "Standardliste" : c.song.owners.map(nameOf).join(" + ")}): ${res.correct ? "richtig" : "falsch"}, +${res.cards} Karte(n)${res.otherCards ? `; ${c.song.decoy ? "Fremdsong" : "Plot Twist"}: +${res.otherCards} Karte für ${game.teams[oi].name}` : ""}`);
   checkWinner();
   // In der Datenbank für alle Besitzer als gespielt markieren …
   await rpc("game_mark_played", { p_game_id: game.id, p_spotify_id: c.song.spotify_id, p_is_test: game.is_test });
   // … und lokal ebenso, damit er in diesem Spiel nicht nochmal kommt.
   for (const p of pool) for (const s of p.songs) if (s.spotify_id === c.song.spotify_id) s.played = true;
+  for (const s of decoySongs) if (s.spotify_id === c.song.spotify_id) s.played = true;
   await save();
   renderGame();
 }
@@ -912,7 +945,9 @@ function viewReveal() {
         h("h2", { style: "margin:0" }, song.title),
         h("div", { class: "muted" }, song.artist),
         song.year ? h("div", { class: "muted", title: "Erscheinungsjahr des Albums bei Spotify – bei Best-of-Alben oder Remastern kann es später sein als das Original." }, `📅 ${song.year}`) : null,
-        h("p", {}, "Gehört: ", h("b", {}, song.owners.map(nameOf).join(" + "))),
+        song.decoy
+          ? h("p", {}, "Gehört: ", h("b", {}, "niemandem"), h("br"), h("span", { class: "badge bluff" }, "🎭 Fremdsong von der Standardliste"))
+          : h("p", {}, "Gehört: ", h("b", {}, song.owners.map(nameOf).join(" + "))),
         song.jokerOwners.length ? h("span", { class: "badge joker" }, `😳 Guilty Pleasure von ${song.jokerOwners.map(nameOf).join(", ")}`) : null,
         song.bluffOwners.length ? h("span", { class: "badge bluff" }, `🔀 Plot Twist von ${song.bluffOwners.map(nameOf).join(", ")}`) : null,
       )),

@@ -105,6 +105,9 @@ export const DEFAULT_SETTINGS = {
   slowRate: 0.6,          // Zeitlupe: so viel langsamer
   distorters: { hoch: true, tief: true, baby: true, kaktus: true, alien: true, wackel: true },
   lyricsLines: 4,         // Lyrics-Karte: so viele Zeilen werden zuerst gezeigt (Rest bis zum Ende auf Knopfdruck)
+  decoyPercent: 0,        // Bluff-Modus: so viel % der Songs kommen von der Standardliste (0 = aus)
+  decoyFoundCards: 1,     // „Gehört niemandem“ richtig erkannt: Karten
+  decoyFooledCards: 1,    // auf einen Fremdsong reingefallen: Karten fürs andere Team
   singenLyrics: true,     // Singen: Songtext zum Mitlesen anzeigen
   singenMode: "beide",    // "ohne" (ohne Musik), "karaoke" (Karaoke über Kopfhörer) oder "beide" (zufällig)
 };
@@ -279,6 +282,22 @@ export function strikeOption(opponentIds, owners, struck, rng = Math.random) {
 // (mindestens einer). Bei 15 Songs also 2, bei 21 Songs 3.
 // Die Datenbank (set_song_flag) prüft dieselbe Grenze – Zahl dort mit ändern.
 export const PLOT_TWIST_EVERY = 7;
+
+// ---- Bluff-Modus: Fremdsongs von der Standardliste --------------------
+export const DECOY_USERNAME = "standardliste";
+export const NOBODY = "__niemand";
+// Zieht einen Fremdsong, der niemandem im Spiel gehört (und noch nicht dran war).
+export function pickDecoy(decoySongs, pool, playedNow = new Set(), rng = Math.random) {
+  const owned = new Set(pool.flatMap((p) => p.songs.map((s) => s.spotify_id)));
+  const list = (decoySongs || []).filter((s) => !s.played && !playedNow.has(s.spotify_id) && !owned.has(s.spotify_id));
+  if (!list.length) return null;
+  const s = list[Math.floor(rng() * list.length)];
+  return {
+    spotify_id: s.spotify_id, title: s.title, artist: s.artist, album: s.album,
+    cover_url: s.cover_url, preview_url: s.preview_url, year: s.year || null,
+    owners: [], jokerOwners: [], bluffOwners: [], anecdotes: [], decoy: true,
+  };
+}
 export function maxPlotTwists(songCount) {
   return Math.max(1, Math.floor(songCount / PLOT_TWIST_EVERY));
 }
@@ -297,13 +316,20 @@ export function maxPlotTwists(songCount) {
 // das Team, dem der Song gehört, bekommt 1 Karte.
 // Ergebnis: { correct, cards, guessChips, otherCards, lines:[Text] }
 export function evaluateGuess({ owners, guessIds, jokerOwners = [], isBluff = false, bet = 0, geheimUnanimous = false,
-  guiltyMultiplier = 2, plotTwistCards = 1, plotTwistChips = 1, geheimChips = 1 }) {
+  guiltyMultiplier = 2, plotTwistCards = 1, plotTwistChips = 1, geheimChips = 1,
+  isDecoy = false, decoyFoundCards = 1, decoyFooledCards = 1 }) {
   const lines = [];
   const guess = [...new Set(guessIds)];
-  const correct = guess.length > 0 && guess.every((g) => owners.includes(g));
+  const saidNobody = guess.includes(NOBODY);
+  const correct = isDecoy ? saidNobody : guess.length > 0 && !saidNobody && guess.every((g) => owners.includes(g));
 
   let cards = 0, guessChips = 0, otherCards = 0;
-  if (correct) {
+  if (isDecoy) {
+    if (correct) { cards = decoyFoundCards; lines.push(`Fremdsong enttarnt, er gehört wirklich niemandem: +${decoyFoundCards} Karte${decoyFoundCards !== 1 ? "n" : ""}`); }
+    else { otherCards = decoyFooledCards; lines.push(`Auf den Fremdsong reingefallen: +${decoyFooledCards} Karte${decoyFooledCards !== 1 ? "n" : ""} für das andere Team`); }
+  } else if (saidNobody) {
+    lines.push("Der Song gehört doch jemandem: keine Karte");
+  } else if (correct) {
     cards = guess.length;
     lines.push(guess.length > 1 ? `${guess.length} richtige Personen genannt: +${guess.length} Karten` : "Richtig zugeordnet: +1 Karte");
     const gp = guess.filter((g) => jokerOwners.includes(g)).length;

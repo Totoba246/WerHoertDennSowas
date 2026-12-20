@@ -89,3 +89,5 @@ blockquote.lyrics { margin: 12px auto; max-width: 560px; padding: 12px 16px; bor
   padding: 12px 16px; background: #ffffff0d; border-radius: 10px; }
 .singtext .sec { color: var(--muted); font-size: .8em; margin-top: 6px; }
 .singtext .gap { height: .7em; }
+.people button.nobody { border: 2px dashed var(--line, #555); }
+.people button.nobody.sel { border-style: solid; border-color: var(--warn, #ffb347); }

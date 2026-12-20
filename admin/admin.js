@@ -17,7 +17,8 @@ import {
   modal, confirmDialog, songListView,
 } from "../assets/api.js";
 import { TEST_PLAYERS, TEST_SONG_QUERIES } from "./testdata.js";
-import { maxPlotTwists } from "../spielen/logic.js";
+import { maxPlotTwists, DECOY_USERNAME } from "../spielen/logic.js";
+import { DECOY_QUERIES } from "./decoydata.js";
 
 const app = document.getElementById("app");
 const userbar = document.getElementById("userbar");
@@ -94,7 +95,8 @@ function render() {
   fill(app, ...views[section()]());
 }
 
-const realPlayers = () => accounts.filter((a) => a.role === "player" && !a.is_test);
+const realPlayers = () => accounts.filter((a) => a.role === "player" && !a.is_test && a.username !== DECOY_USERNAME);
+const decoyAccount = () => accounts.find((a) => a.username === DECOY_USERNAME);
 const testPlayers = () => accounts.filter((a) => a.role === "player" && a.is_test);
 const unplayedOf = (a) => a.song_count - a.played_count;
 
@@ -189,8 +191,82 @@ function viewAccounts() {
       accountTable(realPlayers()),
     ),
     h("div", { class: "card" }, h("h2", {}, "Admin"), accountTable(admins)),
+    decoyCard(),
     yearCard(),
   ];
+}
+
+// ---- Standardliste für den Bluff-Modus ---------------------------------
+// Ein eigenes Konto „standardliste“, das nicht mitspielt. Seine Songs kommen
+// im Bluff-Modus als Fremdsongs dran. Angezeigt werden nur Zahlen.
+let decoyLogText = "";
+const DECOY_PROGRESS = "whds_decoy_query_index";
+const DECOY_BATCH = 60;      // höchstens so viele Spotify-Suchen pro Klick
+function decoyCard() {
+  const acc = decoyAccount();
+  const log = h("p", { class: "hint" }, decoyLogText);
+  const next = Number(localStorage.getItem(DECOY_PROGRESS) || 0);
+  return h("div", { class: "card" },
+    h("h2", {}, "🎭 Standardliste (Bluff-Modus)"),
+    h("p", { class: "hint" }, "Songs, die niemandem gehören. Im Bluff-Modus kommen sie ab und zu dran, und das ratende Team muss erkennen, dass der Song niemandem gehört. Die Liste spielt nicht mit und taucht nirgends als Person auf. Es werden nur Zahlen angezeigt, damit du die Songs nicht kennst."),
+    h("p", {}, acc ? `Die Standardliste hat ${acc.song_count} Songs.` : "Noch keine Standardliste angelegt."),
+    h("div", { class: "row" },
+      h("button", { class: "secondary", onclick: (e) => act(() => fillDecoy(e.target, log, false)) },
+        acc ? "Songs der Testkonten dazukopieren" : "Standardliste anlegen (mit den Songs der Testkonten)"),
+      acc && next < DECOY_QUERIES.length ? h("button", { onclick: (e) => act(() => fillDecoy(e.target, log, true)) },
+        `Weitere bis zu ${Math.min(DECOY_BATCH, DECOY_QUERIES.length - next)} Songs bei Spotify suchen (${next}/${DECOY_QUERIES.length} erledigt)`) : null),
+    h("p", { class: "hint" }, "Das Kopieren braucht keine Spotify-Suche. Die zusätzlichen Songs werden langsam gesucht (ca. 2 Sekunden pro Song), damit Spotify nicht sperrt. Am besten an verschiedenen Tagen je einmal drücken."),
+    log);
+}
+
+async function fillDecoy(btn, log, withSearch) {
+  btn.disabled = true;
+  let added = 0, stopped = false;
+  try {
+    let acc = decoyAccount();
+    if (!acc) {
+      acc = await rpc("admin_create_account", {
+        p_username: DECOY_USERNAME, p_display_name: "Standardliste", p_password: randomPassword(16), p_is_test: false,
+      });
+    }
+    let songs = await rpc("my_songs", { p_account_id: acc.id });
+    const have = new Set(songs.map((s) => s.spotify_id));
+    const add = async (t) => {
+      if (have.has(t.spotify_id) || songs.length >= 500) return;
+      const { spotify_id, title, artist, album, cover_url, preview_url, year } = t;
+      songs = await rpc("add_song", { p_song: { spotify_id, title, artist, album, cover_url, preview_url, year }, p_account_id: acc.id });
+      have.add(t.spotify_id); added++;
+    };
+    if (!withSearch) {
+      // Songs aller Testkonten kopieren (ohne Spotify).
+      for (const t of testPlayers()) {
+        log.textContent = `Kopiere Songs von ${t.display_name} …`;
+        for (const s of await rpc("my_songs", { p_account_id: t.id })) await add(s);
+      }
+    } else {
+      let i = Number(localStorage.getItem(DECOY_PROGRESS) || 0);
+      const end = Math.min(DECOY_QUERIES.length, i + DECOY_BATCH);
+      for (; i < end; i++) {
+        log.textContent = `Suche ${i + 1}/${DECOY_QUERIES.length} … (${added} neu)`;
+        try {
+          const r = await searchSpotify(DECOY_QUERIES[i]);
+          if (r[0]) await add(r[0]);
+        } catch (e) {
+          if (e.rateLimited) { stopped = true; break; }
+          console.warn("[standardliste]", e);
+        }
+        localStorage.setItem(DECOY_PROGRESS, String(i + 1));
+        await new Promise((r) => setTimeout(r, 1800));
+      }
+    }
+    decoyLogText = stopped
+      ? `Angehalten, Spotify bremst gerade. ${added} Songs dazugekommen. Später einfach weitermachen.`
+      : `Fertig: ${added} Songs dazugekommen, jetzt ${songs.length} auf der Standardliste.`;
+    log.textContent = decoyLogText;
+    await reload();
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 // ---- Erscheinungsjahre nachtragen ------------------------------------
