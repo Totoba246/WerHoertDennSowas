@@ -112,6 +112,8 @@ export const DEFAULT_SETTINGS = {
   pokerSeconds: 60,       // Länge der Pokerrunde
   decoyFoundCards: 1,     // „Gehört niemandem“ richtig erkannt: Karten
   decoyFooledCards: 1,    // auf einen Fremdsong reingefallen: Karten fürs andere Team
+  homePercent: 25,        // Summen/Singen: so oft kommt ein Song aus dem eigenen Team („Heimspiel“), 0 = nie
+  homeCards: 1,           // Heimspiel: Besitzer erkennt den eigenen Song → Karten
   singenLyrics: true,     // Singen: Songtext zum Mitlesen anzeigen
   singenMode: "beide",    // "ohne" (ohne Musik), "karaoke" (Karaoke über Kopfhörer) oder "beide" (zufällig)
 };

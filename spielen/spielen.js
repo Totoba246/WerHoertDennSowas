@@ -181,7 +181,7 @@ async function renderSetup() {
     h("h3", {}, "Ereigniskarten: Wahrscheinlichkeit pro Zug"),
     h("p", { class: "hint" }, "0 % = Karte kommt nie. Der Rest bis 100 % sind normale Züge ohne Karte. Filterkarten (⏪ ⏩ 🐌 🤖) spielen die 30-Sekunden-Hörprobe verfremdet ab, 🎸 spielt eine Karaoke-Version von Spotify."),
     eventWeightsTable(s),
-    h("h3", {}, "🎤 Singen"),
+    h("h3", {}, "🎤 Singen und Summen"),
     h("div", { class: "grid2" },
       select("singenMode", "Wie wird gesungen?", [
         ["ohne", "Ganz ohne Musik"],
@@ -190,6 +190,8 @@ async function renderSetup() {
       h("label", { style: "align-self:end;padding-bottom:10px" },
         h("input", { type: "checkbox", checked: s.singenLyrics, "data-setting": "singenLyrics", onchange: (e) => (s.singenLyrics = e.target.checked) }),
         " 📜 Songtext zum Mitlesen anzeigen (Bildschirm zur singenden Person drehen)"),
+      num("homePercent", "🏠 Heimspiel bei Summen/Singen: so oft kommt ein Song aus dem eigenen Team (%)", 0, 100),
+      num("homeCards", "🏠 Heimspiel: eigener Song erkannt bringt Karten", 0, 5),
     ),
     setup.mode === "bluff" ? h("div", {},
       h("h3", {}, "🃏 Bluff"),
@@ -443,13 +445,13 @@ function renderGame() {
   const c = cur();
   const phase = st().winner != null && !c ? "winner" : c?.phase || "idle";
   playerbox.classList.toggle("revealed", phase === "reveal");
-  setPlayerVisible((phase === "guess" && !c.hummedOnly && !filterActive(c) && !c.lyrics) || phase === "reveal"
+  setPlayerVisible((phase === "guess" && !c.hummedOnly && !filterActive(c) && !c.lyrics) || phase === "reveal" || phase === "home"
     || (phase === "timed" && (c.event === "summen" || (c.event === "singen" && c.karaoke))));
   syncPlayer().catch((e) => toast("Player: " + e.message, "error"));
   if (phase !== "guess") stopFilter();
   const views = isFfa()
     ? { idle: viewIdle, event: viewEvent, timed: viewFfaGuess, guess: viewFfaGuess, reveal: viewFfaReveal, winner: viewWinner }
-    : { idle: viewIdle, event: viewEvent, timed: viewTimed, guess: viewGuess, reveal: viewReveal, winner: viewWinner };
+    : { idle: viewIdle, event: viewEvent, timed: viewTimed, guess: viewGuess, reveal: viewReveal, winner: viewWinner, home: viewHome };
   app.replaceChildren(h("div", { class: "card phase" }, views[phase]()));
 }
 
@@ -528,15 +530,27 @@ function viewIdle() {
 async function drawTurn() {
   const playedNow = new Set(st().playedNow);
   const wantDecoy = isBluffMode() && Math.random() * 100 < game.settings.bluffDecoyPercent;
-  const song = (wantDecoy && pickDecoy(decoySongs, pool, playedNow)) || pickSong(pool, isFfa() ? allGameIds() : opponentIds(), playedNow);
+  let song = (wantDecoy && pickDecoy(decoySongs, pool, playedNow)) || pickSong(pool, isFfa() ? allGameIds() : opponentIds(), playedNow);
   if (!song) {
     toast(isFfa() ? "Es gibt keine ungespielten Songs mehr." : `${game.teams[opponentIdx()].name} hat keine ungespielten Songs mehr.`, "error");
     return;
   }
   const event = drawEvent(isFfa() ? ffaSettings(game.settings) : game.settings);
+  // Summen/Singen: Die Seite lost aus, wer vorführt. Manchmal („Heimspiel“) kommt
+  // der Song dann aus dem eigenen Team (nie von der vorführenden Person selbst):
+  // Wem er gehört, muss den eigenen Song erkennen.
+  let performer = null, home = false;
+  if (!isFfa() && (event === "summen" || event === "singen") && game.settings.homePercent > 0) {
+    const own = game.teams[st().turnTeam].playerIds;
+    performer = own[Math.floor(Math.random() * own.length)];
+    if (Math.random() * 100 < game.settings.homePercent) {
+      const homeSong = pickSong(pool, own.filter((id) => id !== performer), playedNow);
+      if (homeSong) { song = homeSong; home = true; }
+    }
+  }
   st().current = {
     phase: event ? "event" : "guess",
-    event, song,
+    event, song, performer, home,
     titleAnswered: false, struck: [], bet: 0, guess: [], geheim: false, noChips: false,
     distorter: event === "verzerrer" ? pickDistorter(game.settings) : null,
     karaoke: null,
@@ -648,6 +662,8 @@ function viewEvent() {
     h("h2", {}, `Ereigniskarte: ${card.name}`),
     h("p", {}, cardText(card)),
     card.timed ? h("p", { class: "muted" }, `Ihr habt ${secondsFor(card.id)} Sekunden.`) : null,
+    cur().performer ? h("p", {}, h("b", {}, `${card.id === "singen" ? "🎤 Es singt" : "🎶 Es summt"}: ${nameOf(cur().performer)}`)) : null,
+    cur().performer ? h("p", { class: "hint" }, "🏠 Achtung: Der Song kann auch aus eurem eigenen Team kommen. Ist es deiner, erkennst du ihn? Dann sag laut „Das ist meiner!“ und den Titel.") : null,
     card.id === "singen" ? h("p", {}, cur().karaoke
       ? "🎧 Diesmal mit Karaoke-Version: Kopfhörer bereitlegen, nur die singende Person hört die Musik."
       : "🙊 Diesmal ganz ohne Musik.") : null,
@@ -678,7 +694,8 @@ function viewTimed() {
     startTimer(timerEl, secs);
   } }, "⏱ Zeit starten");
   return h("div", {},
-    h("h2", {}, `${card.icon} ${card.name}`),
+    h("h2", {}, `${card.icon} ${card.name}`, c.performer ? ` · ${nameOf(c.performer)}` : ""),
+    c.performer ? h("p", { class: "hint" }, "🏠 Der Song kann auch aus eurem eigenen Team sein. Wem er gehört, muss ihn selbst erkennen.") : null,
     isPanto
       ? h("div", {},
           h("p", {}, c.event !== "singen"
@@ -700,6 +717,7 @@ function viewTimed() {
     h("div", { class: "row", style: "justify-content:center;margin-top:16px" },
       h("button", { class: "okb big", onclick: () => {
         stopTimer(); stopPlayback(); hideOverlay();
+        if (c.home) { c.phase = "home"; c.homeGuessed = true; save(); renderGame(); return; }
         c.phase = "guess"; c.noChips = true; c.titleAnswered = true;
         save(); renderGame();
       } }, "✓ Titel erraten"),
@@ -709,6 +727,7 @@ function viewTimed() {
             // Summen nicht erraten: trotzdem zuordnen, aber ohne den Song zu
             // hören und ohne die summende Person (nur wer das Summen kennt).
             stopTimer(); stopPlayback();
+            if (c.home) { c.phase = "home"; c.homeGuessed = false; save(); renderGame(); return; }
             c.phase = "guess"; c.noChips = true; c.titleAnswered = true; c.hummedOnly = true;
             logHistory(`${game.teams[st().turnTeam].name}: Summen nicht erraten, ordnet ohne den Song zu`);
             save(); renderGame();
@@ -716,9 +735,67 @@ function viewTimed() {
   );
 }
 
+// ---- Heimspiel: Song aus dem eigenen Team (Summen/Singen) ---------------
+function viewHome() {
+  const c = cur();
+  const song = c.song;
+  const owners = song.owners.map(nameOf).join(" + ");
+  const k = game.settings.homeCards;
+  return h("div", {},
+    h("div", { class: "verdict ok" }, "🏠 Heimspiel!"),
+    h("div", { class: "reveal" },
+      song.cover_url ? h("img", { src: song.cover_url, alt: "" }) : null,
+      h("div", { style: "text-align:left" },
+        h("h2", { style: "margin:0" }, song.title),
+        h("div", { class: "muted" }, song.artist),
+        song.year ? h("div", { class: "muted" }, `📅 ${song.year}`) : null,
+        h("p", {}, "Der Song ist aus eurem eigenen Team, er gehört ", h("b", {}, owners), "."))),
+    c.homeDone
+      ? h("ul", { class: "lines" }, c.homeLines.map((l) => h("li", {}, l)))
+      : c.homeGuessed
+        ? h("div", { class: "box", style: "text-align:center" },
+            h("b", {}, `Hat ${owners} den eigenen Song selbst erkannt?`),
+            h("p", { class: "hint" }, "Zählt nur, wenn die Person ihn als Erste erkannt und den Titel gesagt hat."),
+            h("div", { class: "row", style: "justify-content:center" },
+              h("button", { class: "okb big", onclick: () => act(() => finishHome(true)) }, `✓ Ja (+${k} Karte${k !== 1 ? "n" : ""})`),
+              h("button", { class: "badb big", onclick: () => act(() => finishHome(false)) }, "✗ Nein")))
+        : h("div", { class: "box", style: "text-align:center" },
+            h("p", {}, `Den eigenen Song nicht erkannt? 😅 Keine Karte.`),
+            h("button", { class: "secondary", onclick: () => act(() => finishHome(false)) }, "OK")),
+    c.homeDone ? h("button", { class: "primary big", onclick: () => act(async () => {
+      stopPlayback();
+      if (st().winner != null) { st().current = null; await save(); renderGame(); }
+      else nextTurn();
+    }) }, st().winner != null ? "Weiter" : "Nächster Zug ➜") : null,
+    c.homeDone && st().winner != null ? h("div", { class: "winner" }, `🏆 ${game.teams[st().winner].name} gewinnt!`) : null,
+  );
+}
+
+async function finishHome(recognized) {
+  const c = cur();
+  const team = game.teams[st().turnTeam];
+  const k = game.settings.homeCards;
+  const owners = c.song.owners.map(nameOf).join(" + ");
+  if (recognized && k) st().teamsState[st().turnTeam].cards += k;
+  c.homeLines = [recognized
+    ? `${owners} hat den eigenen Song erkannt: +${k} Karte${k !== 1 ? "n" : ""} für ${team.name}`
+    : `${owners} hat den eigenen Song nicht erkannt: keine Karte`];
+  c.homeDone = true;
+  c.phase = "home";
+  logHistory(`${team.name}: Heimspiel bei ${cardOf(c).name}, „${c.song.title}“ von ${owners} ${recognized ? `erkannt, +${k} Karte(n)` : "nicht erkannt"}`);
+  // Der Song ist jetzt bekannt: als gespielt markieren.
+  st().playedNow.push(c.song.spotify_id);
+  await rpc("game_mark_played", { p_game_id: game.id, p_spotify_id: c.song.spotify_id, p_is_test: game.is_test });
+  for (const p of pool) for (const s of p.songs) if (s.spotify_id === c.song.spotify_id) s.played = true;
+  checkWinner();
+  await save();
+  renderGame();
+}
+
 async function failTimed() {
   stopTimer(); stopPlayback(); hideOverlay();
   const c = cur();
+  if (c.home) { c.phase = "home"; c.homeGuessed = false; await save(); renderGame(); return; }
   const card = EVENT_CARDS.find((x) => x.id === c.event);
   logHistory(`${game.teams[st().turnTeam].name}: ${card.name} nicht geschafft, keine Karte (Song kommt zurück in den Stapel)`);
   nextTurn();
